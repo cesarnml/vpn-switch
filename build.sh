@@ -1,0 +1,17 @@
+#!/bin/bash
+# Usage: ./build.sh [install]   (install copies the app to ~/Applications)
+set -euo pipefail
+cd "$(dirname "$0")"
+APP=build/VPNSwitch.app
+MIN=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' Info.plist)
+rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS"
+swiftc -O -swift-version 5 -target "arm64-apple-macos$MIN" Sources/main.swift -o "$APP/Contents/MacOS/VPNSwitch"
+cp Info.plist "$APP/Contents/Info.plist"
+ID=$(security find-identity -v -p codesigning | grep "Developer ID Application" | head -1 | awk '{print $2}' || true)
+SIGN=(codesign --force --sign "${ID:--}"); [ -z "$ID" ] || SIGN+=(--options runtime)
+"${SIGN[@]}" "$APP"
+echo "built $APP"
+if [ "${1:-}" = "install" ]; then
+  mkdir -p ~/Applications; rm -rf ~/Applications/VPNSwitch.app
+  cp -R "$APP" ~/Applications/ && echo "installed ~/Applications/VPNSwitch.app"
+fi

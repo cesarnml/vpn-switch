@@ -1,0 +1,399 @@
+// VPNSwitch: a menu bar switch between NordVPN and Tailscale. See README.md for why each step is what it is.
+import AppKit
+import ServiceManagement
+import SystemConfiguration
+
+// MARK: - State
+
+enum VPN: String, CaseIterable {
+    case nord, tailscale
+    var title: String { self == .nord ? "NordVPN" : "Tailscale" }
+    /// Also the interface type macOS gives the app's VPN profiles.
+    var bundleID: String { self == .nord ? "com.nordvpn.NordVPN" : "io.tailscale.ipn.macos" }
+}
+
+/// `idle`: the tunnel is up but carries nothing. Tailscale sits like this when it is started without being told to connect.
+enum TunnelState: String { case missing, off, busy, idle, on }
+
+struct Snapshot: Equatable {
+    var nord: TunnelState
+    var tailscale: TunnelState
+    var nordAutoReconnect: Bool
+
+    subscript(_ vpn: VPN) -> TunnelState { vpn == .nord ? nord : tailscale }
+    /// The VPN that is on by itself, if exactly one is.
+    var active: VPN? {
+        switch (nord, tailscale) {
+        case (.on, .off), (.on, .missing): return .nord
+        case (.off, .on), (.missing, .on): return .tailscale
+        default: return nil
+        }
+    }
+}
+
+// MARK: - Switching
+
+struct SwitchError: LocalizedError { let errorDescription: String? }
+
+/// What the switcher may do to the Mac. The self-test swaps in a fake.
+protocol VPNControl {
+    func snapshot() -> Snapshot
+    func tailscaleUp() throws
+    func tailscaleDown() throws
+    func stopTunnel(_ vpn: VPN)
+    func nordConnect() throws
+    func wait(_ seconds: Double)
+}
+
+struct Switcher {
+    let control: VPNControl
+
+    func run(to target: VPN) throws {
+        let now = control.snapshot()
+        for vpn in VPN.allCases where now[vpn] == .missing {
+            throw SwitchError(errorDescription: "\(vpn.title) has no VPN profile on this Mac. Open it and connect once.")
+        }
+        if now.active == target && (target == .tailscale || now.nordAutoReconnect) { return }
+        if target == .tailscale { try toTailscale() } else { try toNord() }
+    }
+
+    /// Tailscale first: NordVPN's "always connect" rule undoes any stop, and macOS drops that rule once another VPN starts.
+    private func toTailscale() throws {
+        // Only a fresh start drops the rule, so a tunnel that is already up has to stop first.
+        let now = control.snapshot()
+        if now.tailscale != .off && now.nordAutoReconnect {
+            control.stopTunnel(.tailscale)
+            _ = until(10) { $0.tailscale == .off }
+        }
+        try control.tailscaleUp()
+        guard until(20, { $0.tailscale == .on }) else {
+            tailscaleOff()
+            throw SwitchError(errorDescription: "Tailscale didn't connect. Check whether it needs you to sign in. NordVPN wasn't turned off, but its auto-reconnect is off now: pick Use NordVPN to turn that back on.")
+        }
+        if control.snapshot().nord != .off { control.stopTunnel(.nord) }
+        guard until(15, { $0.nord == .off }), stays(5, { $0.nord == .off }) else {
+            throw SwitchError(errorDescription: "Tailscale is on, but NordVPN came back or didn't stop. Click Disconnect in the NordVPN app.")
+        }
+        guard control.snapshot().tailscale == .on else {
+            throw SwitchError(errorDescription: "Tailscale dropped while NordVPN was turning off. No VPN is on now.")
+        }
+    }
+
+    private func toNord() throws {
+        // Tailscale's command line tool starts the tunnel by itself, so only use it when the tunnel is already up.
+        if control.snapshot().tailscale != .off { tailscaleOff() }
+        try control.nordConnect()
+        guard until(30, { $0.nord == .on && $0.nordAutoReconnect }) else {
+            let on = control.snapshot().nord == .on
+            throw SwitchError(errorDescription: on
+                ? "NordVPN is on, but its auto-reconnect is still off. Disconnect and reconnect it in the NordVPN app."
+                : "NordVPN didn't connect. Open the NordVPN app and connect there. You may have no VPN on right now.")
+        }
+        // Tailscale's own rule may have restarted it before NordVPN took over.
+        if control.snapshot().tailscale != .off { control.stopTunnel(.tailscale) }
+        guard until(10, { $0.tailscale == .off }), stays(5, { $0.active == .nord }) else {
+            throw SwitchError(errorDescription: "The switch to NordVPN didn't settle. Check both VPN apps.")
+        }
+    }
+
+    private func tailscaleOff() {
+        try? control.tailscaleDown()
+        if !until(5, { $0.tailscale == .off }) { control.stopTunnel(.tailscale) }
+    }
+
+    private func until(_ seconds: Double, _ test: (Snapshot) -> Bool) -> Bool {
+        for _ in 0..<Int(seconds * 2) {
+            if test(control.snapshot()) { return true }
+            control.wait(0.5)
+        }
+        return test(control.snapshot())
+    }
+
+    private func stays(_ seconds: Double, _ test: (Snapshot) -> Bool) -> Bool {
+        for _ in 0..<Int(seconds * 2) {
+            control.wait(0.5)
+            if !test(control.snapshot()) { return false }
+        }
+        return true
+    }
+}
+
+// MARK: - The real Mac
+
+struct Service { let id: String; let vpn: VPN; let onDemand: Bool }
+
+struct SystemControl: VPNControl {
+    static let tailscaleTool = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+
+    /// Reads the VPN profiles; NordVPN has one per protocol.
+    static func services() -> [Service] {
+        guard let prefs = SCPreferencesCreate(nil, "VPNSwitch" as CFString, nil),
+              let all = SCNetworkServiceCopyAll(prefs) as? [SCNetworkService] else { return [] }
+        return all.compactMap { service in
+            guard let outer = SCNetworkServiceGetInterface(service),
+                  let inner = SCNetworkInterfaceGetInterface(outer),
+                  let type = SCNetworkInterfaceGetInterfaceType(inner) as String?,
+                  let vpn = VPN.allCases.first(where: { $0.bundleID == type }),
+                  let id = SCNetworkServiceGetServiceID(service) as String? else { return nil }
+            let config = SCNetworkInterfaceGetConfiguration(outer) as? [String: Any]
+            return Service(id: id, vpn: vpn, onDemand: (config?["OnDemandEnabled"] as? NSNumber)?.boolValue ?? false)
+        }
+    }
+
+    static func state(of service: Service) -> TunnelState {
+        guard let link = SCNetworkConnectionCreateWithServiceID(nil, service.id as CFString, nil, nil) else { return .missing }
+        switch SCNetworkConnectionGetStatus(link) {
+        case .disconnected: return .off
+        case .connecting, .disconnecting: return .busy
+        case .connected:
+            let extended = SCNetworkConnectionCopyExtendedStatus(link) as? [String: Any]
+            return extended?["IPv4"] == nil ? .idle : .on
+        default: return .missing
+        }
+    }
+
+    func snapshot() -> Snapshot {
+        let services = Self.services()
+        func combined(_ vpn: VPN) -> TunnelState {
+            let states = services.filter { $0.vpn == vpn }.map(Self.state)
+            return [.on, .idle, .busy, .off].first(where: states.contains) ?? .missing
+        }
+        return Snapshot(nord: combined(.nord), tailscale: combined(.tailscale),
+                        nordAutoReconnect: services.contains { $0.vpn == .nord && $0.onDemand })
+    }
+
+    // Plain `up` and `down`: any extra flag makes Tailscale re-check every setting. They keep the user's settings as they are.
+    func tailscaleUp() throws { try run(Self.tailscaleTool, ["up"], timeout: 25) }
+    func tailscaleDown() throws { try run(Self.tailscaleTool, ["down"], timeout: 10) }
+
+    func stopTunnel(_ vpn: VPN) {
+        for service in Self.services() where service.vpn == vpn && Self.state(of: service) != .off {
+            try? run("/usr/sbin/scutil", ["--nc", "stop", service.id], timeout: 5)
+        }
+    }
+
+    func nordConnect() throws { try run("/usr/bin/open", ["-g", "nordvpn://connect"], timeout: 10) }
+
+    func wait(_ seconds: Double) { Thread.sleep(forTimeInterval: seconds) }
+
+    private func run(_ tool: String, _ arguments: [String], timeout: Double) throws {
+        let process = Process(), done = DispatchSemaphore(value: 0)
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        process.environment = ProcessInfo.processInfo.environment.merging(["TAILSCALE_BE_CLI": "1"]) { $1 }
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        process.terminationHandler = { _ in done.signal() }
+        try process.run()
+        if done.wait(timeout: .now() + timeout) == .timedOut { process.terminate() }
+    }
+}
+
+// MARK: - Menu bar
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    let control = SystemControl()
+    var statusItem: NSStatusItem!
+    var links: [SCNetworkConnection] = []
+    var watched: Set<String> = []
+    var switchingTo: VPN?
+
+    func applicationDidFinishLaunching(_ note: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.autoenablesItems = false
+        statusItem.menu = menu
+        refresh()
+    }
+
+    /// macOS calls back on every VPN change, so nothing polls while idle.
+    func watch() {
+        let ids = Set(SystemControl.services().map(\.id))
+        guard ids != watched else { return }
+        for link in links { SCNetworkConnectionUnscheduleFromRunLoop(link, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) }
+        links = ids.compactMap { id in
+            var context = SCNetworkConnectionContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
+                                                     retain: nil, release: nil, copyDescription: nil)
+            guard let link = SCNetworkConnectionCreateWithServiceID(nil, id as CFString, { _, _, info in
+                guard let info else { return }
+                Unmanaged<AppDelegate>.fromOpaque(info).takeUnretainedValue().refresh()
+            }, &context) else { return nil }
+            SCNetworkConnectionScheduleWithRunLoop(link, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
+            return link
+        }
+        watched = ids
+    }
+
+    func refresh() {
+        watch()
+        let look = Self.look(control.snapshot(), switchingTo: switchingTo)
+        let icon = NSImage(systemSymbolName: look.symbol, accessibilityDescription: look.text)
+        icon?.isTemplate = true
+        statusItem.button?.image = icon
+        statusItem.button?.toolTip = look.text
+    }
+
+    static func look(_ now: Snapshot, switchingTo: VPN?) -> (symbol: String, text: String) {
+        if let vpn = switchingTo { return ("arrow.triangle.2.circlepath", "Switching to \(vpn.title)…") }
+        switch now.active {
+        case .nord: return ("lock.shield.fill", now.nordAutoReconnect ? "NordVPN is on" : "NordVPN is on, auto-reconnect is off")
+        case .tailscale: return ("point.3.connected.trianglepath.dotted", "Tailscale is on")
+        case nil:
+            if now.nord == .on { return ("exclamationmark.shield", "NordVPN is on, but Tailscale is running too") }
+            if now.nord == .busy || now.tailscale == .busy { return ("shield", "A VPN is connecting or disconnecting") }
+            if now.tailscale == .on { return ("exclamationmark.shield", "Tailscale is on, but NordVPN is running too") }
+            return ("shield.slash", "No VPN is on")
+        }
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        refresh()
+        let now = control.snapshot()
+        menu.removeAllItems()
+        let header = NSMenuItem(title: Self.look(now, switchingTo: switchingTo).text, action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+        menu.addItem(.separator())
+        for vpn in VPN.allCases {
+            let item = add(menu, "Use \(vpn.title)", #selector(choose(_:)))
+            item.representedObject = vpn.rawValue
+            item.state = now.active == vpn ? .on : now[vpn] == .on || now[vpn] == .idle ? .mixed : .off
+            item.isEnabled = switchingTo == nil && now[vpn] != .missing
+        }
+        menu.addItem(.separator())
+        add(menu, "Launch at Login", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(NSMenuItem(title: "Quit VPNSwitch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    @discardableResult
+    func add(_ menu: NSMenu, _ title: String, _ action: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        menu.addItem(item)
+        return item
+    }
+
+    @objc func choose(_ item: NSMenuItem) {
+        guard switchingTo == nil, let vpn = (item.representedObject as? String).flatMap(VPN.init) else { return }
+        switchingTo = vpn
+        refresh()
+        DispatchQueue.global(qos: .userInitiated).async { [control] in
+            let result = Result { try Switcher(control: control).run(to: vpn) }
+            DispatchQueue.main.async {
+                self.switchingTo = nil
+                self.refresh()
+                if case .failure(let error) = result { self.show(error, vpn) }
+            }
+        }
+    }
+
+    func show(_ error: Error, _ vpn: VPN) {
+        let alert = NSAlert()
+        alert.messageText = "Couldn't finish switching to \(vpn.title)"
+        alert.informativeText = error.localizedDescription
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+
+    @objc func toggleLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
+            else { try SMAppService.mainApp.register() }
+        } catch { NSSound.beep() }
+    }
+}
+
+// MARK: - Self test (VPNSwitch --selftest). Uses a fake Mac; never touches a real VPN.
+
+final class FakeControl: VPNControl {
+    var now: Snapshot
+    var log: [String] = []
+    var tailscaleConnects = true, nordConnects = true, nordComesBack = false, downWorks = true
+    init(_ nord: TunnelState, _ tailscale: TunnelState, auto: Bool) {
+        now = Snapshot(nord: nord, tailscale: tailscale, nordAutoReconnect: auto)
+    }
+    func snapshot() -> Snapshot { now }
+    func tailscaleUp() { log.append("up"); if now.tailscale == .off { now.nordAutoReconnect = false }; now.tailscale = tailscaleConnects ? .on : .idle }
+    func tailscaleDown() { log.append("down"); if downWorks { now.tailscale = .off } }
+    func stopTunnel(_ vpn: VPN) {
+        log.append("stop \(vpn.rawValue)")
+        if vpn == .tailscale { now.tailscale = .off }
+        else if !now.nordAutoReconnect { now.nord = .off }  // macOS undoes the stop while the rule is on
+    }
+    func nordConnect() { log.append("connect"); if nordConnects { now.nord = .on; now.nordAutoReconnect = true } }
+    func wait(_ seconds: Double) { if nordComesBack && now.nord == .off && log.contains("stop nord") { now.nord = .on } }
+}
+
+func selfTest() -> Int32 {
+    var failures = 0
+    func check(_ name: String, _ ok: Bool) { print(ok ? "ok  " : "FAIL", name); if !ok { failures += 1 } }
+    func go(_ fake: FakeControl, _ vpn: VPN) -> String? {
+        do { try Switcher(control: fake).run(to: vpn); return nil } catch { return error.localizedDescription }
+    }
+
+    var f = FakeControl(.on, .off, auto: true)
+    check("to Tailscale: succeeds", go(f, .tailscale) == nil && f.now.active == .tailscale)
+    check("to Tailscale: starts it before stopping NordVPN", f.log == ["up", "stop nord"])
+
+    f = FakeControl(.on, .off, auto: true); f.tailscaleConnects = false
+    check("Tailscale won't connect: reports it", go(f, .tailscale) != nil)
+    check("Tailscale won't connect: NordVPN stays on", f.now.nord == .on && f.log == ["up", "down"])
+    f = FakeControl(.on, .off, auto: true); f.tailscaleConnects = false; f.downWorks = false
+    check("Tailscale won't connect or go down: stops its tunnel", go(f, .tailscale)?.contains("auto-reconnect") == true && f.now.active == .nord)
+
+    f = FakeControl(.on, .idle, auto: true)
+    check("both up, NordVPN rule on: restarts Tailscale to drop it", go(f, .tailscale) == nil && f.log == ["stop tailscale", "up", "stop nord"])
+
+    f = FakeControl(.on, .off, auto: true); f.nordComesBack = true
+    check("NordVPN comes back: reports it", go(f, .tailscale)?.contains("NordVPN came back") == true)
+
+    f = FakeControl(.off, .on, auto: false)
+    check("to NordVPN: succeeds", go(f, .nord) == nil && f.now.active == .nord && f.now.nordAutoReconnect)
+    check("to NordVPN: Tailscale off first", f.log == ["down", "connect"])
+
+    f = FakeControl(.off, .on, auto: false); f.downWorks = false
+    check("Tailscale ignores down: stops its tunnel", go(f, .nord) == nil && f.log == ["down", "stop tailscale", "connect"])
+
+    f = FakeControl(.off, .off, auto: false)
+    check("both off: never runs Tailscale's tool", go(f, .nord) == nil && f.log == ["connect"])
+
+    f = FakeControl(.on, .idle, auto: false)
+    check("both up, NordVPN rule lost: repairs", go(f, .nord) == nil && f.now.active == .nord && f.now.nordAutoReconnect)
+
+    f = FakeControl(.off, .on, auto: false); f.nordConnects = false
+    check("NordVPN won't connect: reports it", go(f, .nord)?.contains("didn't connect") == true)
+
+    f = FakeControl(.on, .off, auto: true)
+    check("already there: does nothing", go(f, .nord) == nil && f.log.isEmpty)
+    f = FakeControl(.on, .missing, auto: true)
+    check("missing profile: refuses", go(f, .tailscale) != nil && f.log.isEmpty)
+
+    for symbol in ["arrow.triangle.2.circlepath", "lock.shield.fill", "point.3.connected.trianglepath.dotted",
+                   "exclamationmark.shield", "shield", "shield.slash"] {
+        check("icon \(symbol)", NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil)
+    }
+    print(failures == 0 ? "all passed" : "\(failures) failed")
+    return failures == 0 ? 0 : 1
+}
+
+// MARK: - Entry
+
+let arguments = CommandLine.arguments
+if arguments.contains("--selftest") { exit(selfTest()) }
+if arguments.contains("--status") {
+    let now = SystemControl().snapshot()
+    print("nordvpn: \(now.nord.rawValue)\ntailscale: \(now.tailscale.rawValue)\nnordvpn auto-reconnect: \(now.nordAutoReconnect ? "on" : "off")")
+    exit(0)
+}
+if let i = arguments.firstIndex(of: "--use") {
+    guard i + 1 < arguments.count, let vpn = VPN(rawValue: arguments[i + 1]) else { print("usage: --use nord|tailscale"); exit(64) }
+    do { try Switcher(control: SystemControl()).run(to: vpn); print("\(vpn.title) is on"); exit(0) }
+    catch { print(error.localizedDescription); exit(1) }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.run()

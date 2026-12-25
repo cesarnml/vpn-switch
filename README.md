@@ -3,11 +3,18 @@
 A menu bar switch between NordVPN and Tailscale: pick one, and the other goes off. For the Mac App Store builds of both apps.
 
 ## Use
-Click the icon and pick **Use NordVPN** or **Use Tailscale**. A shield means NordVPN is on, connected dots mean Tailscale, a slashed shield means no VPN, and a shield with "!" means both are running.
+Click the icon and pick **Use NordVPN**, **Use Tailscale** or **Turn Both Off**. VPNSwitch also quits the app you're not using, once its VPN is off. It only changes a VPN when you pick something.
+
+The shield shows what's on:
+- a lock: NordVPN
+- connected dots: Tailscale
+- a slash: no VPN
+- two arrows: switching
+- "!": both are running
 
 From a terminal (`build/VPNSwitch.app/Contents/MacOS/VPNSwitch`):
 - `--status` reads the state and changes nothing
-- `--use nord` or `--use tailscale` switches
+- `--use nord`, `--use tailscale` or `--use off` switches
 - `--selftest` checks the switching logic against a fake Mac
 
 ## Build
@@ -20,6 +27,8 @@ From a terminal (`build/VPNSwitch.app/Contents/MacOS/VPNSwitch`):
 The order matters. NordVPN keeps an "always connect" rule in macOS that undoes a stop, and macOS drops that rule when Tailscale starts.
 
 **To NordVPN:** `Tailscale down`, then open `nordvpn://connect` (NordVPN's quick connect), then check that Tailscale is off and NordVPN's auto-reconnect is back on.
+
+**To neither:** if NordVPN's rule is on, start Tailscale for a moment so macOS drops it. Then stop both and quit both apps. NordVPN won't reconnect by itself until you pick it again.
 
 ## Watch out
 - **Running Tailscale's command line tool starts its tunnel**, even for `status` or `--help`, and turns off NordVPN's auto-reconnect. So state is read from macOS only, never from that tool.

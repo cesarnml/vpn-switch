@@ -4,9 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 APP=build/VPNSwitch.app
 MIN=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' Info.plist)
-rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS"
-swiftc -O -swift-version 5 -target "arm64-apple-macos$MIN" Sources/main.swift -o "$APP/Contents/MacOS/VPNSwitch"
+rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+swiftc -O -swift-version 5 -target "arm64-apple-macos$MIN" Sources/*.swift -o "$APP/Contents/MacOS/VPNSwitch"
 cp Info.plist "$APP/Contents/Info.plist"
+"$APP/Contents/MacOS/VPNSwitch" --iconset build/AppIcon.iconset
+iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 ID=$(security find-identity -v -p codesigning | grep "Developer ID Application" | head -1 | awk '{print $2}' || true)
 SIGN=(codesign --force --sign "${ID:--}"); [ -z "$ID" ] || SIGN+=(--options runtime)
 "${SIGN[@]}" "$APP"

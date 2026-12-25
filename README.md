@@ -12,7 +12,7 @@ From a terminal (`build/VPNSwitch.app/Contents/MacOS/VPNSwitch`):
 
 ## Build
 ```bash
-./build.sh install     # builds, signs, copies to ~/Applications
+./build.sh install     # builds, signs, copies to /Applications
 ```
 
 ## How it switches

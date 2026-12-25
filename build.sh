@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: ./build.sh [install]   (install copies the app to ~/Applications)
+# Usage: ./build.sh [install]   (install copies the app to /Applications)
 set -euo pipefail
 cd "$(dirname "$0")"
 APP=build/VPNSwitch.app
@@ -12,6 +12,7 @@ SIGN=(codesign --force --sign "${ID:--}"); [ -z "$ID" ] || SIGN+=(--options runt
 "${SIGN[@]}" "$APP"
 echo "built $APP"
 if [ "${1:-}" = "install" ]; then
-  mkdir -p ~/Applications; rm -rf ~/Applications/VPNSwitch.app
-  cp -R "$APP" ~/Applications/ && echo "installed ~/Applications/VPNSwitch.app"
+  # Not ~/Applications: on macOS 27, menu bar managers such as Hidden Bar can't keep an icon visible from there.
+  rm -rf /Applications/VPNSwitch.app
+  cp -R "$APP" /Applications/ && echo "installed /Applications/VPNSwitch.app"
 fi

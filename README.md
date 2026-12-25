@@ -25,3 +25,6 @@ The order matters. NordVPN keeps an "always connect" rule in macOS that undoes a
 - **Running Tailscale's command line tool starts its tunnel**, even for `status` or `--help`, and turns off NordVPN's auto-reconnect. So state is read from macOS only, never from that tool.
 - NordVPN has no command line tool or disconnect link on the Mac. If stopping its tunnel ever fails to stick, the app says to click Disconnect in NordVPN.
 - `nordvpn://connect` is undocumented and could change in a NordVPN update.
+
+## License
+MIT, see [LICENSE](LICENSE).

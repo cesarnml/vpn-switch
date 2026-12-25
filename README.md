@@ -28,7 +28,7 @@ The order matters. NordVPN keeps an "always connect" rule in macOS that undoes a
 
 **To NordVPN:** `Tailscale down`, then open `nordvpn://connect` (NordVPN's quick connect), then check that Tailscale is off and NordVPN's auto-reconnect is back on.
 
-**To neither:** if NordVPN's rule is on, start Tailscale for a moment so macOS drops it. Then stop both and quit both apps. NordVPN won't reconnect by itself until you pick it again.
+**To neither:** quit both apps. Each one has an auto-reconnect rule that undoes a stop from outside, but macOS leaves the VPN off when the app itself stops it, which both do when they quit. If Tailscale is on but its app is closed, the app has to open for a moment first.
 
 ## Watch out
 - **Running Tailscale's command line tool starts its tunnel**, even for `status` or `--help`, and turns off NordVPN's auto-reconnect. So state is read from macOS only, never from that tool.

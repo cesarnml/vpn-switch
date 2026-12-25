@@ -56,6 +56,8 @@ protocol VPNControl {
     func tailscaleDown() throws
     func stopTunnel(_ vpn: VPN)
     func nordConnect() throws
+    /// Opens the app in the background, if it isn't open, and gives it time to get ready.
+    func openApp(_ vpn: VPN) throws
     /// Asks the app to quit, never forces it. False if it is still open afterwards.
     func quitApp(_ vpn: VPN) -> Bool
     func wait(_ seconds: Double)
@@ -118,35 +120,25 @@ struct Switcher {
         }
     }
 
-    /// NordVPN's "always connect" rule undoes any stop, and only another VPN starting drops it. So Tailscale starts for a moment.
+    /// Both apps have an auto-reconnect rule that undoes any stop from outside. macOS leaves the VPN off when the app itself stops
+    /// it, and both do that when they quit. (NordVPN's rule still reads as on afterwards, so don't go by that.) A tunnel can be up while its app is closed; then the app has to open first.
     private func turnBothOff() throws {
-        let now = control.snapshot()
-        if now.nordAutoReconnect {
-            guard now.tailscale != .missing else {
-                throw SwitchError(errorDescription: "NordVPN turns itself back on, and VPNSwitch needs Tailscale to stop that. Click Disconnect in the NordVPN app.")
+        for vpn in VPN.allCases {
+            for _ in 0..<2 where !control.snapshot()[vpn].isDown {
+                try control.openApp(vpn)
+                _ = control.quitApp(vpn)
+                _ = until(5) { $0[vpn].isDown }
             }
-            if now.tailscale != .off {
-                control.stopTunnel(.tailscale)
-                _ = until(10) { $0.tailscale == .off }
+            guard control.snapshot()[vpn].isDown else {
+                throw SwitchError(errorDescription: "\(vpn.title) didn't turn off. Open the \(vpn.title) app and disconnect it there.")
             }
-            try control.tailscaleUp()
-            guard until(10, { !$0.nordAutoReconnect }) else {
-                tailscaleOff()
-                throw SwitchError(errorDescription: "NordVPN's auto-reconnect wouldn't turn off. Click Disconnect in the NordVPN app.")
-            }
-        }
-        if !control.snapshot().nord.isDown { control.stopTunnel(.nord) }
-        if !control.snapshot().tailscale.isDown { tailscaleOff() }
-        guard until(15, { $0.bothOff }), stays(5, { $0.bothOff }) else {
-            throw SwitchError(errorDescription: "A VPN came back or didn't stop. Check both VPN apps.")
         }
         try quit(VPN.allCases, but: "Both VPNs are off")
-        guard control.snapshot().bothOff else {
-            throw SwitchError(errorDescription: "A VPN came back while its app was quitting. Check both VPN apps.")
+        guard stays(5, { $0.bothOff }) else {
+            throw SwitchError(errorDescription: "Both VPNs were off, but one came back. Check both VPN apps.")
         }
     }
 
-    /// Only for apps whose VPN is already off.
     private func quit(_ apps: [VPN], but status: String) throws {
         let open = apps.filter { !control.quitApp($0) }.map(\.title)
         if !open.isEmpty { throw SwitchError(errorDescription: "\(status), but \(open.joined(separator: " and ")) didn't quit. \(open.count == 1 ? "Quit it from its own menu" : "Quit them from their own menus").") }
@@ -229,6 +221,12 @@ struct SystemControl: VPNControl {
     }
 
     func nordConnect() throws { try run("/usr/bin/open", ["-g", "nordvpn://connect"], timeout: 10) }
+
+    func openApp(_ vpn: VPN) throws {
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: vpn.bundleID).isEmpty else { return }
+        try run("/usr/bin/open", ["-g", "-b", vpn.bundleID], timeout: 10)
+        wait(5)
+    }
 
     func quitApp(_ vpn: VPN) -> Bool {
         let apps = NSRunningApplication.runningApplications(withBundleIdentifier: vpn.bundleID)
@@ -380,7 +378,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 final class FakeControl: VPNControl {
     var now: Snapshot
     var log: [String] = []
-    var tailscaleConnects = true, nordConnects = true, nordComesBack = false, downWorks = true, quits = true
+    var tailscaleConnects = true, nordConnects = true, nordComesBack = false, downWorks = true, quits = true, quitStops = true
     var open: Set<VPN> = []
     init(_ nord: TunnelState, _ tailscale: TunnelState, auto: Bool) {
         now = Snapshot(nord: nord, tailscale: tailscale, nordAutoReconnect: auto)
@@ -394,13 +392,16 @@ final class FakeControl: VPNControl {
         else if !now.nordAutoReconnect { now.nord = .off }  // macOS undoes the stop while the rule is on
     }
     func nordConnect() { log.append("connect"); if nordConnects { now.nord = .on; now.nordAutoReconnect = true } }
+    func openApp(_ vpn: VPN) { if open.insert(vpn).inserted { log.append("open \(vpn.rawValue)") } }
     func quitApp(_ vpn: VPN) -> Bool {
         guard open.contains(vpn) else { return true }
         log.append("quit \(vpn.rawValue)")
-        if quits { open.remove(vpn) }
-        return quits
+        guard quits else { return false }
+        open.remove(vpn)
+        if quitStops { if vpn == .nord { now.nord = .off } else { now.tailscale = .off } }
+        return true
     }
-    func wait(_ seconds: Double) { if nordComesBack && now.nord == .off && log.contains("stop nord") { now.nord = .on } }
+    func wait(_ seconds: Double) { if nordComesBack && now.nord == .off && (log.contains("stop nord") || log.contains("quit nord")) { now.nord = .on } }
 }
 
 func selfTest() -> Int32 {
@@ -457,20 +458,21 @@ func selfTest() -> Int32 {
     check("NordVPN won't quit: reports it", go(f, .tailscale)?.contains("NordVPN didn't quit") == true && f.now.active == .tailscale)
 
     f = FakeControl(.on, .off, auto: true); f.open = [.nord]
-    check("both off from NordVPN: drops its rule first", go(f, .off) == nil && f.now.bothOff && !f.now.nordAutoReconnect
-          && f.log == ["up", "stop nord", "down", "quit nord"])
-    f = FakeControl(.off, .on, auto: false); f.open = [.tailscale]
-    check("both off from Tailscale", go(f, .off) == nil && f.now.bothOff && f.log == ["down", "quit tailscale"])
-    f = FakeControl(.on, .off, auto: true); f.tailscaleConnects = false
-    check("both off works when Tailscale can't connect", go(f, .off) == nil && f.now.bothOff)
-    f = FakeControl(.on, .idle, auto: true)
-    check("both off with both up", go(f, .off) == nil && f.now.bothOff && f.log == ["stop tailscale", "up", "stop nord", "down"])
-    f = FakeControl(.off, .off, auto: false)
-    check("both already off: never runs Tailscale's tool", go(f, .off) == nil && f.log.isEmpty)
+    check("both off from NordVPN: quits it, leaves Tailscale alone", go(f, .off) == nil && f.now.bothOff && f.log == ["quit nord"])
+    f = FakeControl(.off, .on, auto: false)
+    check("both off from Tailscale with its app closed: opens it to quit it", go(f, .off) == nil && f.now.bothOff && f.log == ["open tailscale", "quit tailscale"])
+    f = FakeControl(.on, .idle, auto: true); f.open = [.nord, .tailscale]
+    check("both off with both up", go(f, .off) == nil && f.now.bothOff && f.log == ["quit nord", "quit tailscale"])
+    f = FakeControl(.off, .off, auto: true)
+    check("both already off with NordVPN's rule still on: leaves it", go(f, .off) == nil && f.log.isEmpty)
+    f = FakeControl(.off, .off, auto: false); f.open = [.nord, .tailscale]
+    check("both already off: just quits the apps", go(f, .off) == nil && f.open.isEmpty && f.log == ["quit nord", "quit tailscale"])
     f = FakeControl(.on, .missing, auto: true); f.open = [.nord]
-    check("both off without Tailscale: says what to click", go(f, .off)?.contains("Disconnect") == true && f.log.isEmpty)
+    check("both off without Tailscale", go(f, .off) == nil && f.now.bothOff)
+    f = FakeControl(.on, .off, auto: true); f.open = [.nord]; f.quitStops = false
+    check("NordVPN won't turn off: reports it", go(f, .off)?.contains("NordVPN didn't turn off") == true)
     f = FakeControl(.on, .off, auto: true); f.open = [.nord]; f.nordComesBack = true
-    check("both off, NordVPN comes back: reports it and quits nothing", go(f, .off) != nil && f.open == [.nord])
+    check("both off, NordVPN comes back: reports it", go(f, .off) != nil)
 
     for icon in Shield.allCases {
         check("icon \(icon.rawValue)", icon.menuBarImage("").tiffRepresentation != nil)

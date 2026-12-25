@@ -6,16 +6,16 @@ enum Shield: String, CaseIterable {
 
     var filled: Bool { self == .lock || self == .nodes }
 
-    /// The menu bar icon. macOS colors it to suit the menu bar.
-    func menuBarImage(_ description: String) -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in self.draw(); return true }
+    /// The menu bar icon. macOS colors it to suit the menu bar. The dot means both apps are open.
+    func menuBarImage(_ description: String, dot: Bool = false) -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in self.draw(dot: dot); return true }
         image.isTemplate = true
         image.accessibilityDescription = description
         return image
     }
 
     /// Draws in an 18 by 18 square, in the given color.
-    func draw(_ color: NSColor = .black) {
+    func draw(_ color: NSColor = .black, dot: Bool = false) {
         guard let context = NSGraphicsContext.current else { return }
         // A layer, so that cutting a shape out of the shield doesn't cut through whatever is behind it.
         context.cgContext.beginTransparencyLayer(auxiliaryInfo: nil)
@@ -24,6 +24,7 @@ enum Shield: String, CaseIterable {
         if filled { shield.fill(); context.compositingOperation = .destinationOut }
         else { shield.lineWidth = 1.4; shield.stroke() }
         inside(context)
+        if dot { Self.badge(context) }
         context.cgContext.endTransparencyLayer()
     }
 
@@ -39,6 +40,15 @@ enum Shield: String, CaseIterable {
         path.close()
         path.lineJoinStyle = .round
         return path
+    }
+
+    /// Clears a ring first, so the dot stands apart from the shield.
+    private static func badge(_ context: NSGraphicsContext) {
+        func circle(_ radius: CGFloat) { NSBezierPath(ovalIn: NSRect(x: 15 - radius, y: 15 - radius, width: radius * 2, height: radius * 2)).fill() }
+        context.compositingOperation = .destinationOut
+        circle(4.2)
+        context.compositingOperation = .sourceOver
+        circle(2.8)
     }
 
     private func inside(_ context: NSGraphicsContext) {

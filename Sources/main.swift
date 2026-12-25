@@ -200,6 +200,10 @@ struct SystemControl: VPNControl {
         }
     }
 
+    static func openApps() -> Set<VPN> {
+        Set(VPN.allCases.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).isEmpty })
+    }
+
     func snapshot() -> Snapshot {
         let services = Self.services()
         func combined(_ vpn: VPN) -> TunnelState {
@@ -261,6 +265,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var statusItem: NSStatusItem!
     var links: [SCNetworkConnection] = []
     var watched: Set<String> = []
+    var openApps: Set<VPN> = []
+    var appWatch: NSKeyValueObservation?
     var switchingTo: Choice?
 
     func applicationDidFinishLaunching(_ note: Notification) {
@@ -271,9 +277,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.autoenablesItems = false
         statusItem.menu = menu
         refresh()
+        // Not the launch and quit notifications: macOS doesn't send those for menu bar apps.
+        appWatch = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
+            DispatchQueue.main.async {
+                guard let self, SystemControl.openApps() != self.openApps else { return }
+                self.refresh()
+            }
+        }
     }
 
-    /// macOS calls back on every VPN change, so nothing polls while idle.
+    /// macOS calls back on every VPN change, and when apps open or quit, so nothing polls while idle.
     func watch() {
         let ids = Set(SystemControl.services().map(\.id))
         guard ids != watched else { return }
@@ -293,21 +306,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func refresh() {
         watch()
-        let look = Self.look(control.snapshot(), switchingTo: switchingTo)
-        statusItem.button?.image = look.icon.menuBarImage(look.text)
-        statusItem.button?.toolTip = look.text
+        openApps = SystemControl.openApps()
+        let look = Self.look(control.snapshot(), openApps: openApps, switchingTo: switchingTo)
+        statusItem.button?.image = look.icon.menuBarImage(look.lines.joined(separator: ", "), dot: look.dot)
+        statusItem.button?.toolTip = look.lines.joined(separator: "\n")
     }
 
-    static func look(_ now: Snapshot, switchingTo: Choice?) -> (icon: Shield, text: String) {
-        if let choice = switchingTo { return (.arrows, choice.progress) }
+    /// `lines` go at the top of the menu, one each, to keep it narrow.
+    static func look(_ now: Snapshot, openApps: Set<VPN>, switchingTo: Choice?) -> (icon: Shield, dot: Bool, lines: [String]) {
+        if let choice = switchingTo { return (.arrows, false, [choice.progress]) }
+        // A tunnel can be up while its app is closed. It still uses memory, so it counts as open.
+        let bothOpen = VPN.allCases.allSatisfy { openApps.contains($0) || !now[$0].isDown }
+        let alsoOpen = bothOpen ? VPN.allCases.filter { now[$0] != .on }.map { "\($0.title) open" } : []
+        let on = VPN.allCases.filter { now[$0] == .on }.map { "\($0.title) is on" }
         switch now.active {
-        case .nord: return (.lock, now.nordAutoReconnect ? "NordVPN is on" : "NordVPN is on, auto-reconnect is off")
-        case .tailscale: return (.nodes, "Tailscale is on")
+        case .nord: return (.lock, bothOpen, [now.nordAutoReconnect ? "NordVPN is on" : "NordVPN is on, auto-reconnect is off"] + alsoOpen)
+        case .tailscale: return (.nodes, bothOpen, on + alsoOpen)
         case nil:
-            if now.nord == .on { return (.warning, "NordVPN is on, but Tailscale is running too") }
-            if now.nord == .busy || now.tailscale == .busy { return (.arrows, "A VPN is connecting or disconnecting") }
-            if now.tailscale == .on { return (.warning, "Tailscale is on, but NordVPN is running too") }
-            return (.slash, "No VPN is on")
+            // The "!" already says both are running, so it needs no dot.
+            if now.nord == .on { return (.warning, false, on + alsoOpen) }
+            if now.nord == .busy || now.tailscale == .busy { return (.arrows, bothOpen, ["A VPN is connecting or disconnecting"] + alsoOpen) }
+            if now.tailscale == .on { return (.warning, false, on + alsoOpen) }
+            return (.slash, bothOpen, ["No VPN is on"] + alsoOpen)
         }
     }
 
@@ -315,9 +335,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refresh()
         let now = control.snapshot()
         menu.removeAllItems()
-        let header = NSMenuItem(title: Self.look(now, switchingTo: switchingTo).text, action: nil, keyEquivalent: "")
-        header.isEnabled = false
-        menu.addItem(header)
+        for line in Self.look(now, openApps: openApps, switchingTo: switchingTo).lines {
+            let header = NSMenuItem(title: line, action: nil, keyEquivalent: "")
+            header.isEnabled = false
+            menu.addItem(header)
+        }
         menu.addItem(.separator())
         for choice in Choice.allCases {
             let item = add(menu, choice.menuTitle, #selector(choose(_:)))
@@ -474,6 +496,21 @@ func selfTest() -> Int32 {
     f = FakeControl(.on, .off, auto: true); f.open = [.nord]; f.nordComesBack = true
     check("both off, NordVPN comes back: reports it", go(f, .off) != nil)
 
+    func look(_ name: String, _ nord: TunnelState, _ tailscale: TunnelState, _ open: Set<VPN>, _ icon: Shield, dot: Bool, _ lines: [String]) {
+        let look = AppDelegate.look(Snapshot(nord: nord, tailscale: tailscale, nordAutoReconnect: true), openApps: open, switchingTo: nil)
+        check("look: \(name)", look.icon == icon && look.dot == dot && look.lines == lines)
+    }
+    look("Tailscale alone", .off, .on, [.tailscale], .nodes, dot: false, ["Tailscale is on"])
+    look("Tailscale on, NordVPN open", .off, .on, [.nord, .tailscale], .nodes, dot: true, ["Tailscale is on", "NordVPN open"])
+    look("Tailscale on with its app closed, NordVPN open", .off, .on, [.nord], .nodes, dot: true, ["Tailscale is on", "NordVPN open"])
+    look("NordVPN on, Tailscale open", .on, .off, [.nord, .tailscale], .lock, dot: true, ["NordVPN is on", "Tailscale open"])
+    look("no VPN, one app open", .off, .off, [.nord], .slash, dot: false, ["No VPN is on"])
+    look("no VPN, both apps open", .off, .off, [.nord, .tailscale], .slash, dot: true, ["No VPN is on", "NordVPN open", "Tailscale open"])
+    look("both on", .on, .on, [.nord, .tailscale], .warning, dot: false, ["NordVPN is on", "Tailscale is on"])
+    look("NordVPN on, Tailscale idle", .on, .idle, [.nord], .warning, dot: false, ["NordVPN is on", "Tailscale open"])
+    f = FakeControl(.off, .on, auto: false); f.open = [.nord, .tailscale]
+    check("Tailscale already on: picking it just quits NordVPN", go(f, .tailscale) == nil && f.log == ["quit nord"])
+
     for icon in Shield.allCases {
         check("icon \(icon.rawValue)", icon.menuBarImage("").tiffRepresentation != nil)
     }
@@ -491,6 +528,7 @@ if arguments.contains("--selftest") { exit(selfTest()) }
 if arguments.contains("--status") {
     let now = SystemControl().snapshot()
     print("nordvpn: \(now.nord.rawValue)\ntailscale: \(now.tailscale.rawValue)\nnordvpn auto-reconnect: \(now.nordAutoReconnect ? "on" : "off")")
+    print("apps open: \(VPN.allCases.filter(SystemControl.openApps().contains).map(\.title).joined(separator: ", "))")
     exit(0)
 }
 if let i = arguments.firstIndex(of: "--use") {

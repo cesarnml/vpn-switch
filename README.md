@@ -10,7 +10,9 @@ The shield shows what's on:
 - connected dots: Tailscale
 - a slash: no VPN
 - two arrows: switching
-- "!": both are running
+- "!": both VPNs are running
+
+A dot on the shield means both apps are open, connected or not. The menu names the extra one, for example **NordVPN open**. To close it, pick the VPN you want, even if it's already on.
 
 From a terminal (`build/VPNSwitch.app/Contents/MacOS/VPNSwitch`):
 - `--status` reads the state and changes nothing

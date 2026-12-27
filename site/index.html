@@ -50,10 +50,13 @@
       <div><a href="#how">How it works</a><a href="https://github.com/cesarnml/vpn-switch">GitHub</a></div>
     </nav>
 
+    <div class="play">
     <div class="bank" role="group" aria-label="Try the switch. This is a demo and doesn’t touch your VPNs.">
       <button type="button" data-pick="nord" aria-pressed="true"><svg aria-hidden="true"><use href="#lock"/></svg><span>NordVPN</span></button>
       <button type="button" data-pick="tailscale" aria-pressed="false"><svg aria-hidden="true"><use href="#nodes"/></svg><span>Tailscale</span></button>
       <button type="button" data-pick="off" aria-pressed="false"><svg aria-hidden="true"><use href="#slash"/></svg><span>Turn Both Off</span></button>
+    </div>
+    <p class="hint push" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M36 33C20 35 10 25 11 6M4 13L11 5L19 12"/></svg>Go on, push one</p>
     </div>
 
     <div class="pitch">
@@ -75,6 +78,7 @@
           <li class="fixed">Launch at Login</li>
           <li class="fixed quit">Quit VPNSwitch<span>⌘Q</span></li>
         </ul>
+        <p class="hint too"><svg viewBox="0 0 40 40"><path d="M30 36C34 20 24 10 6 11M13 4L5 11L12 19"/></svg>The menu works too</p>
       </div>
     </div>
     <p class="sr" role="status"></p>

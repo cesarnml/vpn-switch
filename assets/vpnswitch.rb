@@ -2,8 +2,7 @@ cask "vpnswitch" do
   version "@VERSION@"
   sha256 "@SHA@"
 
-  url "https://github.com/cesarnml/vpn-switch/releases/download/v#{version}/VPNSwitch.zip",
-      verified: "github.com/cesarnml/vpn-switch/"
+  url "https://github.com/cesarnml/vpn-switch/releases/download/v#{version}/VPNSwitch.zip"
   name "VPNSwitch"
   desc "Menu bar switch between NordVPN and Tailscale"
   homepage "https://vpnswitch.vercel.app/"

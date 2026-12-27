@@ -521,9 +521,6 @@ func selfTest() -> Int32 {
 // MARK: - Entry
 
 let arguments = CommandLine.arguments
-if let i = arguments.firstIndex(of: "--iconset"), i + 1 < arguments.count {
-    do { try Shield.writeIconset(to: arguments[i + 1]); exit(0) } catch { print(error.localizedDescription); exit(1) }
-}
 if arguments.contains("--selftest") { exit(selfTest()) }
 if arguments.contains("--status") {
     let now = SystemControl().snapshot()

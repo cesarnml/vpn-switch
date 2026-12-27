@@ -1,4 +1,5 @@
-// The shield icons, drawn in code so they stay sharp at every size. Filled means one VPN is on; an outline means anything else.
+// The menu bar's shield icons, drawn in code so they stay sharp at every size. Filled means one VPN is on; an outline means anything else.
+// The app icon is a picture: assets/AppIcon.png.
 import AppKit
 
 enum Shield: String, CaseIterable {
@@ -86,48 +87,6 @@ enum Shield: String, CaseIterable {
             line(1.3, (12.6, 6.7), (5.6, 6.7)); line(1.3, (7.5, 8.6), (5.6, 6.7), (7.5, 4.8))
         case .warning:
             line(1.7, (9, 13), (9, 8.6)); dot(9, 5.4, 1.1)
-        }
-    }
-
-    // MARK: - Files
-
-    static func png(_ pixels: Int, _ draw: () -> Void) -> Data? {
-        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
-                                            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-                                            bytesPerRow: 0, bitsPerPixel: 0),
-              let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
-        NSGraphicsContext.saveGraphicsState()
-        defer { NSGraphicsContext.restoreGraphicsState() }
-        NSGraphicsContext.current = context
-        draw()
-        return bitmap.representation(using: .png, properties: [:])
-    }
-
-    /// The app icon: the shield with the two arrows, white on black.
-    static func appIcon(_ pixels: Int) -> Data? {
-        png(pixels) {
-            let scale = NSAffineTransform()
-            scale.scale(by: CGFloat(pixels) / 1024)
-            scale.concat()
-            NSColor(white: 0.09, alpha: 1).setFill()
-            NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185).fill()
-            let place = NSAffineTransform()
-            place.translateX(by: 512 - 9 * 31, yBy: 512 - 9 * 31)
-            place.scale(by: 31)
-            place.concat()
-            Shield.arrows.draw(.white)
-        }
-    }
-
-    /// Writes the files `iconutil` turns into AppIcon.icns. build.sh runs this.
-    static func writeIconset(to folder: String) throws {
-        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-        for points in [16, 32, 128, 256, 512] {
-            for scale in [1, 2] {
-                guard let data = appIcon(points * scale) else { throw CocoaError(.fileWriteUnknown) }
-                let name = "icon_\(points)x\(points)\(scale == 2 ? "@2x" : "").png"
-                try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name))
-            }
         }
     }
 }

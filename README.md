@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/AppIcon.png" width="200" alt="The VPNSwitch icon: a steel shield split between NordVPN and Tailscale, with arrows going both ways."></p>
+
 # VPNSwitch
 
 A menu bar switch between NordVPN and Tailscale: pick one, and the other goes off. For the Mac App Store builds of both apps.

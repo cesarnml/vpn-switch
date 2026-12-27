@@ -10,7 +10,7 @@ Try the switch on the [VPNSwitch website](https://vpnswitch.vercel.app).
 ```bash
 brew install --cask cesarnml/vpnswitch/vpnswitch
 ```
-Or [download VPNSwitch](https://github.com/cesarnml/vpn-switch/releases/latest/download/VPNSwitch.zip), unzip it, and drag it to Applications.
+Or [download VPNSwitch](https://github.com/cesarnml/vpn-switch/releases/latest/download/VPNSwitch.dmg), open it, and drag VPNSwitch to Applications.
 
 You need a Mac with Apple silicon and macOS 13 or later, and NordVPN and Tailscale from the Mac App Store, each connected at least once.
 
@@ -26,6 +26,8 @@ The shield shows what's on:
 
 A dot on the shield means both apps are open, connected or not. The menu names the extra one, for example **NordVPN open**. To close it, pick the VPN you want, even if it's already on.
 
+VPNSwitch looks for a new version once a day. When there is one, the menu shows **Install VPNSwitch** with its number. To stop the daily check, untick **Check for Updates Daily**.
+
 From a terminal (`/Applications/VPNSwitch.app/Contents/MacOS/VPNSwitch`):
 - `--status` reads the state and changes nothing
 - `--use nord`, `--use tailscale` or `--use off` switches
@@ -36,6 +38,11 @@ From a terminal (`/Applications/VPNSwitch.app/Contents/MacOS/VPNSwitch`):
 ./build.sh install     # builds, signs, copies to /Applications
 ./release.sh "Fixed X" # notarizes, publishes a GitHub release, updates the Homebrew cask
 ```
+A release holds the DMG people download, plus the zip and `appcast.xml` that installed copies update from ([Sparkle](https://sparkle-project.org)). The first build downloads Sparkle into `build/`.
+
+Updates are signed with a key in the login keychain, under the account `vpnswitch`. Without it, installed copies can't be updated. To back it up: `build/Sparkle-2.11.0/bin/generate_keys --account vpnswitch -x <file>`.
+
+`assets/dmg/make-background.sh` draws the DMG window from the website's font and colors.
 
 ## Website
 The page at [vpnswitch.vercel.app](https://vpnswitch.vercel.app) is in `site/`: plain HTML, CSS and JavaScript, with no build step. Its shields are copies of the ones in `Sources/Icons.swift`, so change both.

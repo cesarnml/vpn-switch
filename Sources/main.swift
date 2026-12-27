@@ -1,6 +1,7 @@
 // VPNSwitch: a menu bar switch between NordVPN and Tailscale. See README.md for why each step is what it is.
 import AppKit
 import ServiceManagement
+import Sparkle
 import SystemConfiguration
 
 // MARK: - State
@@ -258,10 +259,46 @@ struct SystemControl: VPNControl {
     }
 }
 
+// MARK: - Updates
+
+/// Sparkle, with quiet reminders: a daily check that finds an update adds a menu item
+/// instead of opening a window over whatever the user is doing.
+final class Updates: NSObject, SPUStandardUserDriverDelegate {
+    private(set) var ready: String?  // version waiting for the user, if any
+    private lazy var controller = SPUStandardUpdaterController(
+        startingUpdater: false, updaterDelegate: nil, userDriverDelegate: self)
+
+    func start() { controller.startUpdater() }
+
+    var automatic: Bool {
+        get { controller.updater.automaticallyChecksForUpdates }
+        set { controller.updater.automaticallyChecksForUpdates = newValue }
+    }
+
+    /// Also brings up an update that a daily check already found.
+    func check() {
+        NSApp.activate(ignoringOtherApps: true)
+        controller.checkForUpdates(nil)
+    }
+
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool {
+        false
+    }
+
+    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
+        if !handleShowingUpdate { ready = update.displayVersionString }
+    }
+
+    func standardUserDriverWillFinishUpdateSession() { ready = nil }
+}
+
 // MARK: - Menu bar
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let control = SystemControl()
+    let updates = Updates()
     var statusItem: NSStatusItem!
     var links: [SCNetworkConnection] = []
     var watched: Set<String> = []
@@ -284,6 +321,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.refresh()
             }
         }
+        updates.start()
     }
 
     /// macOS calls back on every VPN change, and when apps open or quit, so nothing polls while idle.
@@ -354,6 +392,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         add(menu, "Launch at Login", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(.separator())
+        // Installing restarts VPNSwitch, so it waits until a switch is done.
+        add(menu, updates.ready.map { "Install VPNSwitch \($0)…" } ?? "Check for Updates…", #selector(checkForUpdates)).isEnabled = switchingTo == nil
+        add(menu, "Check for Updates Daily", #selector(toggleDailyCheck)).state = updates.automatic ? .on : .off
+        menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit VPNSwitch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
@@ -386,6 +429,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
     }
+
+    @objc func checkForUpdates() { updates.check() }
+
+    @objc func toggleDailyCheck() { updates.automatic.toggle() }
 
     @objc func toggleLogin() {
         do {

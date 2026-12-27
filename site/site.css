@@ -1,0 +1,132 @@
+/* Archivo, with its weight and width axes. Headings and buttons are wide, like lettering on hardware. */
+@font-face { font-family: "Archivo"; src: url(archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root { --blue: #1b46dc; --coal: #1a1c21; --red: #a81616; --ink: #14161b; --steel: #dde1e6; --lit: #fff; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--coal); color: #fff; font: 450 18px/1.5 "Archivo", system-ui, sans-serif; }
+h1, h2, h3, p, ul, ol { margin: 0; } ul, ol { padding: 0; list-style: none; }
+h1, h2 { font-weight: 750; font-stretch: 116%; line-height: 1.06; letter-spacing: -.02em; text-wrap: balance; }
+h2 { font-size: clamp(30px, 4vw, 50px); }
+h3 { font-size: 21px; line-height: 1.25; font-weight: 700; font-stretch: 106%; }
+p { text-wrap: pretty; }
+a { color: inherit; text-underline-offset: .18em; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.btn:focus-visible, .copy:focus-visible { outline-color: #fff; }
+code { font: 500 .92em ui-monospace, "SF Mono", Menlo, monospace; }
+.wrap { max-width: 1160px; margin: 0 auto; padding-inline: 24px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.btn { display: inline-flex; align-items: center; min-height: 56px; padding: 0 28px; border-radius: 10px; background: #fff; color: var(--ink); font-weight: 700; font-stretch: 108%; text-decoration: none; box-shadow: inset 0 -4px 0 #cfd4da, 0 4px 0 rgba(0, 0, 0, .35); transition: transform .08s, box-shadow .08s; }
+.btn:active { transform: translateY(4px); box-shadow: inset 0 -2px 0 #cfd4da, 0 0 0 rgba(0, 0, 0, .35); }
+
+/* ── Hero: the whole thing takes the color of the button that's in ── */
+.hero { background: var(--blue); transition: background-color .35s; }
+.hero[data-on="tailscale"] { background: var(--coal); }
+.hero[data-on="off"] { background: var(--red); }
+nav, nav div { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+nav { padding-block: 14px; font-size: 17px; }
+nav a { display: flex; align-items: center; min-height: 44px; }
+.brand { gap: 9px; font-weight: 750; font-stretch: 112%; text-decoration: none; }
+.brand svg { width: 28px; height: 28px; }
+
+/* Three buttons in a steel frame. --h is a button's height, and everything on it follows. */
+.bank { --h: clamp(150px, 31vh, 290px); --gap: clamp(6px, .9vw, 10px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); margin-top: 10px; padding: clamp(10px, 1.5vw, 18px); border-radius: clamp(20px, 2.6vw, 32px); background: linear-gradient(100deg, #aeb4bc, #eef0f2 22%, #b9bfc7 48%, #e6e9ec 74%, #9fa6af); box-shadow: inset 0 2px 1px #fff, inset 0 -3px 2px rgba(20, 22, 27, .35), 0 22px 44px rgba(5, 8, 25, .4); }
+.bank button { --d: calc(var(--h) * .075); height: var(--h); padding: 0 calc(var(--h) * .1) var(--d); display: flex; flex-direction: column; justify-content: space-between; border: 0; border-radius: clamp(10px, 1.3vw, 16px); background: linear-gradient(#fff, #eceef1); color: var(--ink); font: inherit; text-align: left; cursor: pointer; box-shadow: 0 0 0 3px #0c0d11, inset 0 calc(var(--d) * -1) 0 #c3c8cf, inset 0 2px 0 #fff; transition: padding .11s, box-shadow .11s, background-color .11s, color .11s; -webkit-tap-highlight-color: transparent; }
+.bank svg { width: calc(var(--h) * .58); max-width: 88%; height: calc(var(--h) * .58); margin-top: calc(var(--h) * .06); margin-left: calc(var(--h) * -.05); }
+.bank span { padding-bottom: calc(var(--h) * .07); font-size: clamp(15px, 2.2vw, 27px); line-height: 1.1; font-weight: 700; font-stretch: 112%; }
+.bank [aria-pressed="true"] { padding-top: var(--d); padding-bottom: 0; color: #fff; box-shadow: 0 0 0 3px #0c0d11, inset 0 calc(var(--d) * .9) calc(var(--d) * .9) rgba(0, 0, 0, .5), inset 0 -2px 0 rgba(255, 255, 255, .18); }
+.bank [data-pick="nord"][aria-pressed="true"] { background: #2453f5; }
+.bank [data-pick="tailscale"][aria-pressed="true"] { background: #2b2e36; }
+.bank [data-pick="off"][aria-pressed="true"] { background: #c41d1d; }
+.bank button:focus-visible { outline: 3px solid var(--ink); outline-offset: -10px; }
+.bank [aria-pressed="true"]:focus-visible { outline-color: #fff; }
+
+.pitch { display: grid; grid-template-columns: 1.25fr 1fr; gap: 36px 72px; align-items: center; padding-block: clamp(36px, 5vh, 60px) clamp(52px, 7vh, 80px); }
+h1 { font-size: clamp(33px, 4.1vw, 50px); }
+.title { display: flex; align-items: center; gap: clamp(14px, 1.8vw, 24px); }
+.title img { flex: none; width: clamp(80px, 12vw, 150px); height: auto; }
+.pitch p { font-size: 20px; margin-top: 18px; max-width: 44ch; }
+.pitch .get { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 26px; font-size: 17px; }
+.get span { flex: 1 1 200px; max-width: 26ch; }
+
+/* The corner of a Mac's screen, with the real menu open */
+.mac { justify-self: end; width: 100%; max-width: 340px; font: 500 15px/1.3 system-ui, sans-serif; }
+.bar { display: flex; align-items: center; gap: 14px; height: 38px; padding-inline: 10px 14px; border-radius: 10px; background: rgba(0, 0, 0, .3); }
+.bar svg { display: block; width: 21px; height: 21px; } .bar .wifi { width: 20px; height: 15px; }
+.bar .here { margin-right: auto; padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, .28); }
+.menu { width: 236px; margin: 6px 0 0 10px; padding: 6px; border-radius: 12px; background: #f4f5f7; color: var(--ink); box-shadow: 0 0 0 1px rgba(0, 0, 0, .25), 0 18px 40px rgba(5, 8, 25, .4); }
+.menu li { position: relative; padding: 5px 10px 5px 26px; border-radius: 7px; }
+.menu .state { color: #6a7079; }
+.menu .rule { height: 1px; margin: 5px 10px; padding: 0; background: #d3d7dc; }
+.menu .quit { display: flex; justify-content: space-between; } .quit span { color: #8b919a; }
+.menu [data-pick] { cursor: pointer; }
+.menu [data-pick]:hover { background: var(--blue); color: #fff; }
+.menu .on::before, .menu .fixed:not(.quit)::before { content: "✓"; position: absolute; left: 9px; font-weight: 700; }
+.busy .menu [data-pick] { color: #a4a9b1; background: none; cursor: default; }
+
+/* ── Sections ── */
+.icons, .how, .more, .install { padding-block: clamp(60px, 8vw, 104px); }
+.icons { background: #fff; color: var(--ink); }
+.icons ul { display: grid; grid-template-columns: repeat(6, 1fr); gap: 36px 24px; margin-top: clamp(36px, 5vw, 60px); }
+.icons svg { display: block; width: 84px; height: 84px; margin: 0 0 18px -8px; }
+.icons li { line-height: 1.35; } .icons b { display: block; font-weight: 700; }
+
+.how { background: var(--coal); }
+.top { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 56px; align-items: end; }
+.top p, .after { font-size: 19px; }
+/* Two lanes across five steps: Tailscale comes on before NordVPN goes off. */
+.lanes { counter-reset: step; display: grid; grid-template: "a b c d e" auto "t t t t t" 64px "n n n n n" 64px / 1fr 1fr 1fr 1fr 1fr; gap: 12px 0; margin-block: clamp(36px, 5vw, 60px) 36px; }
+.lanes li:not(.lane) { counter-increment: step; padding: 0 16px 10px 0; font-weight: 650; line-height: 1.3; }
+.lanes li:not(.lane)::before { content: counter(step) ". "; }
+.lanes li:nth-child(1) { grid-area: a; } .lanes li:nth-child(2) { grid-area: b; } .lanes li:nth-child(3) { grid-area: c; } .lanes li:nth-child(4) { grid-area: d; } .lanes li:nth-child(5) { grid-area: e; }
+.lane { display: flex; align-items: center; gap: 10px; padding-inline: 16px; border-radius: 10px; font-weight: 700; font-stretch: 108%; }
+.lane svg { width: 28px; height: 28px; flex: none; }
+.lane.ts { grid-area: t; color: var(--ink); background: linear-gradient(90deg, transparent 40%, #fff 40%), repeating-linear-gradient(115deg, #fff 0 9px, #c9ced5 9px 18px); }
+.lane.nord { grid-area: n; background: linear-gradient(90deg, #2453f5 60%, #30343d 60%); }
+.after { max-width: 68ch; }
+
+.more { background: var(--steel); color: var(--ink); }
+.more .wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px 56px; }
+.more p { margin-top: 10px; } .more code { white-space: nowrap; }
+
+.install { background: var(--blue); }
+.install .wrap { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 36px 72px; align-items: start; }
+.install img { width: 100%; height: auto; }
+.install p { font-size: 20px; margin-top: 16px; max-width: 54ch; }
+.cmd { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 26px; padding: 14px 14px 14px 22px; border-radius: 12px; background: #0f1a45; }
+.cmd code { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.75; }
+.copy { flex: none; min-height: 44px; min-width: 116px; padding: 0 16px; border: 0; border-radius: 8px; background: #fff; color: var(--ink); font: 700 15px "Archivo", system-ui, sans-serif; cursor: pointer; }
+.install .zip { font-size: 18px; }
+.install h3 { margin-top: 32px; }
+.install li { position: relative; margin-top: 8px; padding-left: 20px; }
+.install li::before { content: ""; position: absolute; left: 2px; top: .58em; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
+
+footer { background: var(--coal); padding-block: 36px; font-size: 16px; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 40px; }
+footer p + p { color: #b0b5bd; }
+
+@media (max-width: 960px) {
+  .icons ul { grid-template-columns: repeat(3, 1fr); }
+  .pitch { gap: 36px 40px; }
+  .install .wrap { grid-template-columns: 180px minmax(0, 1fr); gap: 36px 40px; }
+}
+@media (max-width: 720px) {
+  .wrap { padding-inline: 20px; }
+  .bank { --h: clamp(128px, 21vh, 180px); }
+  .bank svg { width: calc(var(--h) * .5); height: calc(var(--h) * .5); }
+  .pitch, .top, .more .wrap, .install .wrap { grid-template-columns: minmax(0, 1fr); }
+  h1 { font-size: clamp(29px, 8vw, 40px); }
+  .pitch p, .install p { font-size: 18px; }
+  .mac { justify-self: start; }
+  .icons ul { grid-template-columns: repeat(2, 1fr); }
+  .icons svg { width: 68px; height: 68px; margin-bottom: 12px; }
+  /* The lanes stand up: steps read down the page, with a bar for each VPN beside them. */
+  .lanes { grid-template: "a t n" 1fr "b t n" 1fr "c t n" 1fr "d t n" 1fr "e t n" 1fr / 1fr 52px 52px; gap: 0 10px; }
+  .lanes li:not(.lane) { padding: 14px 10px 14px 0; min-height: 68px; }
+  .lane { flex-direction: column; padding: 12px 0; } .lane span { display: none; }
+  .lane.ts { background: linear-gradient(transparent 40%, #fff 40%), repeating-linear-gradient(115deg, #fff 0 9px, #c9ced5 9px 18px); }
+  .lane.nord { background: linear-gradient(#2453f5 60%, #30343d 60%); }
+  .install img { width: 128px; }
+  .cmd { flex-direction: column; align-items: stretch; }
+}
+@media (max-width: 380px) { nav div { gap: 16px; } nav { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before { transition: none !important; } }

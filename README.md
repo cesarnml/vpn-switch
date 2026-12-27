@@ -1,8 +1,18 @@
-<p align="center"><img src="assets/AppIcon.png" width="200" alt="The VPNSwitch icon: a steel shield split between NordVPN and Tailscale, with arrows going both ways."></p>
+<p align="center"><a href="https://vpnswitch.vercel.app"><img src="assets/AppIcon.png" width="200" alt="The VPNSwitch icon: a steel shield split between NordVPN and Tailscale, with arrows going both ways."></a></p>
 
 # VPNSwitch
 
 A menu bar switch between NordVPN and Tailscale: pick one, and the other goes off. For the Mac App Store builds of both apps.
+
+Try the switch on the [VPNSwitch website](https://vpnswitch.vercel.app).
+
+## Install
+```bash
+brew install --cask cesarnml/vpnswitch/vpnswitch
+```
+Or [download VPNSwitch](https://github.com/cesarnml/vpn-switch/releases/latest/download/VPNSwitch.zip), unzip it, and drag it to Applications.
+
+You need a Mac with Apple silicon and macOS 13 or later, and NordVPN and Tailscale from the Mac App Store, each connected at least once.
 
 ## Use
 Click the icon and pick **Use NordVPN**, **Use Tailscale** or **Turn Both Off**. VPNSwitch also quits the app you're not using, once its VPN is off. It only changes a VPN when you pick something.
@@ -16,7 +26,7 @@ The shield shows what's on:
 
 A dot on the shield means both apps are open, connected or not. The menu names the extra one, for example **NordVPN open**. To close it, pick the VPN you want, even if it's already on.
 
-From a terminal (`build/VPNSwitch.app/Contents/MacOS/VPNSwitch`):
+From a terminal (`/Applications/VPNSwitch.app/Contents/MacOS/VPNSwitch`):
 - `--status` reads the state and changes nothing
 - `--use nord`, `--use tailscale` or `--use off` switches
 - `--selftest` checks the switching logic against a fake Mac
@@ -24,7 +34,11 @@ From a terminal (`build/VPNSwitch.app/Contents/MacOS/VPNSwitch`):
 ## Build
 ```bash
 ./build.sh install     # builds, signs, copies to /Applications
+./release.sh "Fixed X" # notarizes, publishes a GitHub release, updates the Homebrew cask
 ```
+
+## Website
+The page at [vpnswitch.vercel.app](https://vpnswitch.vercel.app) is in `site/`: plain HTML, CSS and JavaScript, with no build step. Its shields are copies of the ones in `Sources/Icons.swift`, so change both.
 
 ## How it switches
 **To Tailscale:** `Tailscale up`, wait for it to connect, then stop NordVPN's tunnel with `scutil --nc stop` and watch that it stays off.

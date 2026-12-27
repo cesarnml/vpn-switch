@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VPNSwitch: one switch for NordVPN and Tailscale</title>
+<meta name="description" content="A free Mac menu bar app that switches between NordVPN and Tailscale. Pick one, and the other goes off.">
+<link rel="canonical" href="https://vpnswitch.vercel.app/">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1b46dc">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="VPNSwitch">
+<meta property="og:url" content="https://vpnswitch.vercel.app/">
+<meta property="og:title" content="VPNSwitch: one switch for NordVPN and Tailscale">
+<meta property="og:description" content="A free Mac menu bar app that switches between NordVPN and Tailscale. Pick one, and the other goes off.">
+<meta property="og:image" content="https://vpnswitch.vercel.app/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Three big push buttons, with NordVPN pushed in and Tailscale and Turn Both Off out. Below them, the VPNSwitch icon and the words: One switch for NordVPN and Tailscale.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"VPNSwitch","description":"A Mac menu bar app that switches between NordVPN and Tailscale. Pick one, and the other goes off.","url":"https://vpnswitch.vercel.app/","image":"https://vpnswitch.vercel.app/og.jpg","operatingSystem":"macOS 13 or later","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Cesar","url":"https://codewithcesar.blog"}}</script>
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+</head>
+<body>
+
+<!-- The app's own menu bar icons, from Sources/Icons.swift. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <path id="shield" d="M9 1C7 2.4 4.6 3.4 2 3.6V9C2 13 5 15.6 9 17C13 15.6 16 13 16 9V3.6C13.4 3.4 11 2.4 9 1Z" stroke-linejoin="round"/>
+    <mask id="m-lock"><rect width="18" height="18" fill="#fff"/><rect x="5.75" y="8" width="6.5" height="5" rx="1"/><path d="M7 8.5V7a2 2 0 0 1 4 0V8.5" fill="none" stroke="#000" stroke-width="1.3"/></mask>
+    <mask id="m-nodes"><rect width="18" height="18" fill="#fff"/><path d="M5.6 6.4H12.4L9 12.4Z" fill="none" stroke="#000" stroke-linejoin="round"/><circle cx="5.6" cy="6.4" r="1.7"/><circle cx="12.4" cy="6.4" r="1.7"/><circle cx="9" cy="12.4" r="1.7"/></mask>
+    <mask id="m-slash"><rect width="18" height="18" fill="#fff"/><path d="M2.5 2L15.5 16" stroke="#000" stroke-width="4" stroke-linecap="round"/></mask>
+    <mask id="m-dot"><rect width="18" height="18" fill="#fff"/><circle cx="15" cy="3" r="4.2"/></mask>
+  </defs>
+  <symbol id="lock" viewBox="0 0 18 18"><use href="#shield" fill="currentColor" mask="url(#m-lock)"/></symbol>
+  <symbol id="nodes" viewBox="0 0 18 18"><use href="#shield" fill="currentColor" mask="url(#m-nodes)"/></symbol>
+  <symbol id="slash" viewBox="0 0 18 18"><g fill="none" stroke="currentColor" stroke-width="1.4"><use href="#shield" mask="url(#m-slash)"/><path d="M2.5 2L15.5 16" stroke-linecap="round"/></g></symbol>
+  <symbol id="arrows" viewBox="0 0 18 18"><g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><use href="#shield" stroke-width="1.4"/><path d="M5.4 7.1H12.4M10.5 5.2L12.4 7.1L10.5 9M12.6 11.3H5.6M7.5 9.4L5.6 11.3L7.5 13.2"/></g></symbol>
+  <symbol id="warning" viewBox="0 0 18 18"><g fill="none" stroke="currentColor" stroke-linecap="round"><use href="#shield" stroke-width="1.4"/><path d="M9 5V9.4" stroke-width="1.7"/></g><circle cx="9" cy="12.6" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="dotted" viewBox="0 0 18 18"><g mask="url(#m-dot)"><use href="#lock" width="18" height="18"/></g><circle cx="15" cy="3" r="2.8" fill="currentColor"/></symbol>
+</svg>
+
+<header class="hero" id="demo" data-on="nord">
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="/"><svg aria-hidden="true"><use href="#arrows"/></svg>VPNSwitch</a>
+      <div><a href="#how">How it works</a><a href="https://github.com/cesarnml/vpn-switch">GitHub</a></div>
+    </nav>
+
+    <div class="bank" role="group" aria-label="Try the switch. This is a demo and doesn’t touch your VPNs.">
+      <button type="button" data-pick="nord" aria-pressed="true"><svg aria-hidden="true"><use href="#lock"/></svg><span>NordVPN</span></button>
+      <button type="button" data-pick="tailscale" aria-pressed="false"><svg aria-hidden="true"><use href="#nodes"/></svg><span>Tailscale</span></button>
+      <button type="button" data-pick="off" aria-pressed="false"><svg aria-hidden="true"><use href="#slash"/></svg><span>Turn Both Off</span></button>
+    </div>
+
+    <div class="pitch">
+      <div>
+        <div class="title"><img src="icon.webp" width="320" height="320" alt=""><h1>One switch for NordVPN and Tailscale</h1></div>
+        <p>VPNSwitch works like the buttons on an old radio: push one in, and the other pops out. It lives in your Mac’s menu bar.</p>
+        <p class="get"><a class="btn" href="#install">Get VPNSwitch</a><span>Free and open source, for Macs with Apple silicon.</span></p>
+      </div>
+      <!-- The real menu, word for word. The buttons above do the same, so screen readers skip this one. -->
+      <div class="mac" aria-hidden="true">
+        <div class="bar"><span class="here"><svg><use href="#lock"/></svg></span><svg class="wifi" viewBox="0 0 24 18"><path d="M2 6.5a14.5 14.5 0 0 1 20 0M5.8 10.4a9 9 0 0 1 12.4 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="14.6" r="2" fill="currentColor"/></svg><span>Sun 9:41 AM</span></div>
+        <ul class="menu">
+          <li class="state">NordVPN is on</li>
+          <li class="rule"></li>
+          <li data-pick="nord">Use NordVPN</li>
+          <li data-pick="tailscale">Use Tailscale</li>
+          <li data-pick="off">Turn Both Off</li>
+          <li class="rule"></li>
+          <li class="fixed">Launch at Login</li>
+          <li class="fixed quit">Quit VPNSwitch<span>⌘Q</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="sr" role="status"></p>
+  </div>
+</header>
+
+<main>
+<section class="icons"><div class="wrap">
+  <h2>The shield shows which VPN is on</h2>
+  <ul>
+    <li><svg aria-hidden="true"><use href="#lock"/></svg><b>A lock</b>NordVPN is on</li>
+    <li><svg aria-hidden="true"><use href="#nodes"/></svg><b>Connected dots</b>Tailscale is on</li>
+    <li><svg aria-hidden="true"><use href="#slash"/></svg><b>A slash</b>No VPN is on</li>
+    <li><svg aria-hidden="true"><use href="#arrows"/></svg><b>Two arrows</b>Switching</li>
+    <li><svg aria-hidden="true"><use href="#warning"/></svg><b>“!”</b>Both VPNs are running</li>
+    <li><svg aria-hidden="true"><use href="#dotted"/></svg><b>A dot in the corner</b>Both apps are open</li>
+  </ul>
+</div></section>
+
+<section class="how" id="how"><div class="wrap">
+  <div class="top">
+    <h2>Pick Tailscale, and NordVPN stays off</h2>
+    <p>NordVPN has an auto-reconnect rule that turns it back on when another app stops it. macOS drops that rule once Tailscale starts, so VPNSwitch does things in this order.</p>
+  </div>
+  <ol class="lanes">
+    <li>Start Tailscale</li>
+    <li>Wait until it connects</li>
+    <li>Stop NordVPN</li>
+    <li>Check that NordVPN stays off</li>
+    <li>Quit the NordVPN app</li>
+    <li class="lane ts" aria-hidden="true"><svg><use href="#nodes"/></svg><span>Tailscale</span></li>
+    <li class="lane nord" aria-hidden="true"><svg><use href="#lock"/></svg><span>NordVPN</span></li>
+  </ol>
+  <p class="after">If Tailscale can’t connect, NordVPN stays on and VPNSwitch tells you. When you go back to NordVPN, VPNSwitch turns Tailscale off first, then checks that NordVPN’s auto-reconnect is on again.</p>
+</div></section>
+
+<section class="more"><div class="wrap">
+  <div><h3>The app you’re not using gets closed</h3><p>Once its VPN is off, VPNSwitch quits the app too. Turn Both Off quits both.</p></div>
+  <div><h3>Your VPN changes only when you pick</h3><p>VPNSwitch can open when you log in. It still waits for you to choose a VPN.</p></div>
+  <div><h3>It works from the terminal too</h3><p>It takes <code>--use nord</code>, <code>--use tailscale</code> or <code>--use off</code>, and <code>--status</code> tells you what’s on. The <a href="https://github.com/cesarnml/vpn-switch#use">README</a> has the full command.</p></div>
+</div></section>
+
+<section class="install" id="install"><div class="wrap">
+  <img src="icon.webp" width="320" height="320" alt="The VPNSwitch icon: a steel shield split between NordVPN and Tailscale">
+  <div>
+    <h2>Install VPNSwitch</h2>
+    <p>Paste this into Terminal, then open VPNSwitch from your Applications folder.</p>
+    <div class="cmd"><code>brew install --cask cesarnml/vpnswitch/vpnswitch</code><button type="button" class="copy">Copy</button></div>
+    <p class="zip">No Homebrew? <a href="https://github.com/cesarnml/vpn-switch/releases/latest/download/VPNSwitch.zip">Download VPNSwitch</a>, unzip it, and drag it to Applications.</p>
+    <h3>What you need</h3>
+    <ul>
+      <li>NordVPN and Tailscale from the Mac App Store, each connected at least once</li>
+      <li>A Mac with Apple silicon and macOS 13 or later</li>
+    </ul>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <p>Free and <a href="https://github.com/cesarnml/vpn-switch">open source</a>. Notarized by Apple. Made by <a href="https://codewithcesar.blog">Cesar</a>, who also made <a href="https://ninjaclipy.vercel.app">NinjaClipy</a>.</p>
+  <p>VPNSwitch isn’t made or endorsed by NordVPN or Tailscale.</p>
+</div></footer>
+</body>
+</html>

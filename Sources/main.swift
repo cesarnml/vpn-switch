@@ -25,6 +25,7 @@ enum Choice: String, CaseIterable {
     var vpn: VPN? { VPN(rawValue: rawValue) }
     var menuTitle: String { vpn.map { "Use \($0.title)" } ?? "Turn Both Off" }
     var progress: String { vpn.map { "Switching to \($0.title)…" } ?? "Turning both off…" }
+    var icon: Shield { self == .nord ? .lock : self == .tailscale ? .nodes : .slash }
     var done: String { vpn.map { "\($0.title) is on" } ?? "Both are off" }
     var failure: String { vpn.map { "Couldn't finish switching to \($0.title)" } ?? "Couldn't finish turning both off" }
 }
@@ -297,14 +298,32 @@ final class Updates: NSObject, SPUStandardUserDriverDelegate {
 // MARK: - Menu bar
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    let control = SystemControl()
+    let control: VPNControl
+    let demo: Bool
     let updates = Updates()
+    let message = Message()
+    lazy var hotKeys = HotKeys { [weak self] in self?.start($0, from: .shortcut) }
+    lazy var requests = Requests { [weak self] choice, ticket in
+        guard let self else { return .failed("VPNSwitch is quitting.") }
+        if let current = self.switchingTo { return .failed("VPNSwitch is busy: \(current.progress)") }
+        self.start(choice, from: .request(ticket))
+        return .started(ticket: ticket)
+    }
     var statusItem: NSStatusItem!
     var links: [SCNetworkConnection] = []
     var watched: Set<String> = []
     var openApps: Set<VPN> = []
     var appWatch: NSKeyValueObservation?
     var switchingTo: Choice?
+
+    /// Where a switch was asked for. The menu's own icon says enough; the others get a message on screen.
+    enum Source { case menu, shortcut, request(Int32) }
+
+    /// `demo` switches a fake Mac, to try the app without touching a VPN.
+    init(demo: Bool) {
+        self.demo = demo
+        control = demo ? FakeControl(.on, .off, auto: true, pace: 0.3) : SystemControl()
+    }
 
     func applicationDidFinishLaunching(_ note: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -321,7 +340,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.refresh()
             }
         }
-        updates.start()
+        hotKeys.update()
+        requests.listen(demo: demo)
+        if !demo { updates.start() }
     }
 
     /// macOS calls back on every VPN change, and when apps open or quit, so nothing polls while idle.
@@ -346,8 +367,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         watch()
         openApps = SystemControl.openApps()
         let look = Self.look(control.snapshot(), openApps: openApps, switchingTo: switchingTo)
-        statusItem.button?.image = look.icon.menuBarImage(look.lines.joined(separator: ", "), dot: look.dot)
-        statusItem.button?.toolTip = look.lines.joined(separator: "\n")
+        statusItem?.button?.image = look.icon.menuBarImage(look.lines.joined(separator: ", "), dot: look.dot)
+        statusItem?.button?.toolTip = look.lines.joined(separator: "\n")
     }
 
     /// `lines` go at the top of the menu, one each, to keep it narrow.
@@ -382,6 +403,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for choice in Choice.allCases {
             let item = add(menu, choice.menuTitle, #selector(choose(_:)))
             item.representedObject = choice.rawValue
+            if hotKeys.holds(choice) {
+                item.keyEquivalent = choice.key.letter
+                item.keyEquivalentModifierMask = HotKeys.modifiers
+            }
             if let vpn = choice.vpn {
                 item.state = now.active == vpn ? .on : now[vpn] == .on || now[vpn] == .idle ? .mixed : .off
                 item.isEnabled = switchingTo == nil && now[vpn] != .missing
@@ -392,6 +417,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         add(menu, "Launch at Login", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
+        add(menu, "Keyboard Shortcuts", #selector(toggleShortcuts)).state = hotKeys.enabled ? .on : .off
         menu.addItem(.separator())
         // Installing restarts VPNSwitch, so it waits until a switch is done.
         add(menu, updates.ready.map { "Install VPNSwitch \($0)…" } ?? "Check for Updates…", #selector(checkForUpdates)).isEnabled = switchingTo == nil
@@ -409,16 +435,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func choose(_ item: NSMenuItem) {
-        guard switchingTo == nil, let choice = (item.representedObject as? String).flatMap(Choice.init) else { return }
+        guard let choice = (item.representedObject as? String).flatMap(Choice.init) else { return }
+        start(choice, from: .menu)
+    }
+
+    /// Every switch goes through here, one at a time.
+    func start(_ choice: Choice, from source: Source) {
+        guard switchingTo == nil else { return }
         switchingTo = choice
         refresh()
+        if case .menu = source {} else { message.show(.arrows, choice.progress) }
         DispatchQueue.global(qos: .userInitiated).async { [control] in
             let result = Result { try Switcher(control: control).run(choice) }
-            DispatchQueue.main.async {
-                self.switchingTo = nil
-                self.refresh()
-                if case .failure(let error) = result { self.show(error, choice) }
-            }
+            DispatchQueue.main.async { self.finish(choice, from: source, result) }
+        }
+    }
+
+    private func finish(_ choice: Choice, from source: Source, _ result: Result<Void, Error>) {
+        switchingTo = nil
+        refresh()
+        switch (source, result) {
+        case (.shortcut, .success): message.show(choice.icon, choice.done, for: 1.6)
+        case (.request(let ticket), .success):
+            // Raycast and the terminal show the result themselves.
+            message.hide()
+            requests.finish(ticket, .done(choice.done))
+        case (.request(let ticket), .failure(let error)): requests.finish(ticket, .failed(error.localizedDescription))
+        default: break
+        }
+        // Raycast only says that a command failed, so the reason always shows here.
+        if case .failure(let error) = result {
+            message.hide()
+            // Not from the main queue's own block: that would hold up the next switch until the alert is closed.
+            RunLoop.main.perform { self.show(error, choice) }
         }
     }
 
@@ -433,6 +482,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func checkForUpdates() { updates.check() }
 
     @objc func toggleDailyCheck() { updates.automatic.toggle() }
+
+    @objc func toggleShortcuts() { hotKeys.enabled.toggle() }
 
     @objc func toggleLogin() {
         do {
@@ -449,7 +500,9 @@ final class FakeControl: VPNControl {
     var log: [String] = []
     var tailscaleConnects = true, nordConnects = true, nordComesBack = false, downWorks = true, quits = true, quitStops = true
     var open: Set<VPN> = []
-    init(_ nord: TunnelState, _ tailscale: TunnelState, auto: Bool) {
+    let pace: Double  // seconds per wait: 0 in tests, more in the demo
+    init(_ nord: TunnelState, _ tailscale: TunnelState, auto: Bool, pace: Double = 0) {
+        self.pace = pace
         now = Snapshot(nord: nord, tailscale: tailscale, nordAutoReconnect: auto)
     }
     func snapshot() -> Snapshot { now }
@@ -470,7 +523,7 @@ final class FakeControl: VPNControl {
         if quitStops { if vpn == .nord { now.nord = .off } else { now.tailscale = .off } }
         return true
     }
-    func wait(_ seconds: Double) { if nordComesBack && now.nord == .off && (log.contains("stop nord") || log.contains("quit nord")) { now.nord = .on } }
+    func wait(_ seconds: Double) { Thread.sleep(forTimeInterval: pace); if nordComesBack && now.nord == .off && (log.contains("stop nord") || log.contains("quit nord")) { now.nord = .on } }
 }
 
 func selfTest() -> Int32 {
@@ -558,6 +611,32 @@ func selfTest() -> Int32 {
     f = FakeControl(.off, .on, auto: false); f.open = [.nord, .tailscale]
     check("Tailscale already on: picking it just quits NordVPN", go(f, .tailscale) == nil && f.log == ["quit nord"])
 
+    for answer in [Answer.started(ticket: 12), .waiting, .done("Tailscale is on"), .failed("NordVPN didn't connect…"), .failed("")] {
+        check("request answer survives the trip: \(answer)", Answer(answer.data) == answer)
+    }
+    check("request answer: nonsense is refused", Answer(Data()) == nil && Answer(Data("sx".utf8)) == nil && Answer(Data("?".utf8)) == nil)
+    var asked: [Choice] = []
+    let requests = Requests { choice, ticket in asked.append(choice); return .started(ticket: ticket) }
+    check("request: starts the choice", requests.answer(0, Data("off".utf8)) == .started(ticket: 1) && asked == [.off])
+    check("request: waits until it's done", requests.answer(1, Data()) == .waiting)
+    requests.finish(1, .done("Both are off"))
+    check("request: hands over the result once", requests.answer(1, Data()) == .done("Both are off") && requests.answer(1, Data()) == .waiting)
+    check("request: refuses an unknown choice", { if case .failed = requests.answer(0, Data("wifi".utf8)) { return asked.count == 1 }; return false }())
+    check("shortcuts: one letter each", Set(Choice.allCases.map(\.key.letter)).count == Choice.allCases.count)
+
+    // Argument-domain defaults last only as long as this process, so the user's own setting stays as it is.
+    func shortcuts(_ on: Bool) -> [String] {
+        UserDefaults.standard.setVolatileDomain(["shortcuts": on], forName: UserDefaults.argumentDomain)
+        let app = AppDelegate(demo: true), menu = NSMenu()
+        app.hotKeys.update()
+        app.menuNeedsUpdate(menu)
+        defer { app.hotKeys.release() }
+        let keys = menu.items.filter { $0.keyEquivalentModifierMask == HotKeys.modifiers && !$0.keyEquivalent.isEmpty }
+        return keys.map { "\($0.title) \($0.keyEquivalent)" } + menu.items.filter { $0.title == "Keyboard Shortcuts" && $0.state == .on }.map(\.title)
+    }
+    check("menu: shortcuts off shows no keys", shortcuts(false).isEmpty)
+    check("menu: shortcuts on shows a key for each choice", shortcuts(true) == ["Use NordVPN n", "Use Tailscale t", "Turn Both Off o", "Keyboard Shortcuts"])
+
     for icon in Shield.allCases {
         check("icon \(icon.rawValue)", icon.menuBarImage("").tiffRepresentation != nil)
     }
@@ -568,6 +647,7 @@ func selfTest() -> Int32 {
 // MARK: - Entry
 
 let arguments = CommandLine.arguments
+let demo = arguments.contains("--demo")  // the real app on a fake Mac; also for `--use`
 if arguments.contains("--selftest") { exit(selfTest()) }
 if arguments.contains("--status") {
     let now = SystemControl().snapshot()
@@ -577,11 +657,17 @@ if arguments.contains("--status") {
 }
 if let i = arguments.firstIndex(of: "--use") {
     guard i + 1 < arguments.count, let choice = Choice(rawValue: arguments[i + 1]) else { print("usage: --use nord|tailscale|off"); exit(64) }
+    switch Requests.ask(choice, demo: demo) {
+    case .done(let text): print(text); exit(0)
+    case .failed(let text): print(text); exit(1)
+    case nil where demo: print("no demo is running"); exit(1)
+    default: break  // the menu bar app isn't running, so switch from here
+    }
     do { try Switcher(control: SystemControl()).run(choice); print(choice.done); exit(0) }
     catch { print(error.localizedDescription); exit(1) }
 }
 
 let app = NSApplication.shared
-let delegate = AppDelegate()
+let delegate = AppDelegate(demo: demo)
 app.delegate = delegate
 app.run()

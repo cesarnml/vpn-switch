@@ -28,10 +28,23 @@ A dot on the shield means both apps are open, connected or not. The menu names t
 
 VPNSwitch looks for a new version once a day. When there is one, the menu shows **Install VPNSwitch** with its number. To stop the daily check, untick **Check for Updates Daily**.
 
-From a terminal (`/Applications/VPNSwitch.app/Contents/MacOS/VPNSwitch`):
+### Keyboard shortcuts
+Tick **Keyboard Shortcuts** in the menu to switch from any app:
+- `⌃⌥⌘N`: Use NordVPN
+- `⌃⌥⌘T`: Use Tailscale
+- `⌃⌥⌘O`: Turn Both Off
+
+A message on screen says when the switch is done. The shortcuts are off until you tick them.
+
+### Raycast
+The [`raycast`](raycast) folder has the same three as script commands. Download this repository, then in Raycast's settings go to **Extensions**, click **+**, pick **Add Script Directory** and choose the `raycast` folder. Now type "Use Tailscale" in Raycast. The commands expect VPNSwitch in `/Applications`.
+
+### Terminal
+With `/Applications/VPNSwitch.app/Contents/MacOS/VPNSwitch`:
 - `--status` reads the state and changes nothing
-- `--use nord`, `--use tailscale` or `--use off` switches
+- `--use nord`, `--use tailscale` or `--use off` switches. When VPNSwitch is open, it does the switching and the command waits for the result
 - `--selftest` checks the switching logic against a fake Mac
+- `--demo` opens the app on a fake Mac, to try it without touching a VPN
 
 ## Build
 ```bash

@@ -201,3 +201,14 @@ footer p + p { color: #b0b5bd; }
 @media (max-width: 480px) { .hero nav a[href="#how"] { display: none; } }
 @media (max-width: 380px) { nav div { gap: 16px; } nav { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before { transition: none !important; } }
+
+/* ── The other apps. Each site in the family has this block, without itself ── */
+.kin { padding-block: clamp(60px, 8vw, 104px); background: var(--steel); color: var(--ink); }
+.kin h2 { max-width: 22ch; }
+.kin ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 28px; margin: clamp(28px, 4vw, 44px) 0; padding: 0; list-style: none; }
+.kin li a { display: flex; flex-direction: column; gap: 14px; color: inherit; text-decoration: none; line-height: 1.4; }
+.kin img { flex: none; width: 64px; height: 64px; border-radius: 15px; }
+.kin b { display: block; font-size: 21px; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .18em; text-decoration-color: transparent; }
+.kin a:hover b, .kin a:focus-visible b { text-decoration-color: currentColor; }
+@media (max-width: 1000px) { .kin ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .kin ul { grid-template-columns: minmax(0, 1fr); gap: 22px; } .kin li a { flex-direction: row; align-items: center; gap: 16px; } }

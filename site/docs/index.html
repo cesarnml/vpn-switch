@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VPNSwitch docs: the menu, the shortcuts and Raycast</title>
+<meta name="description" content="How to switch between NordVPN and Tailscale with VPNSwitch: the menu, keyboard shortcuts, Raycast and the terminal.">
+<link rel="canonical" href="https://vpnswitch.vercel.app/docs">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#1b46dc">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="VPNSwitch">
+<meta property="og:url" content="https://vpnswitch.vercel.app/docs">
+<meta property="og:title" content="VPNSwitch docs">
+<meta property="og:description" content="How to switch between NordVPN and Tailscale with VPNSwitch: the menu, keyboard shortcuts, Raycast and the terminal.">
+<meta property="og:image" content="https://vpnswitch.vercel.app/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+
+<!-- The app's own menu bar icons, from Sources/Icons.swift. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <path id="shield" d="M9 1C7 2.4 4.6 3.4 2 3.6V9C2 13 5 15.6 9 17C13 15.6 16 13 16 9V3.6C13.4 3.4 11 2.4 9 1Z" stroke-linejoin="round"/>
+    <mask id="m-lock"><rect width="18" height="18" fill="#fff"/><rect x="5.75" y="8" width="6.5" height="5" rx="1"/><path d="M7 8.5V7a2 2 0 0 1 4 0V8.5" fill="none" stroke="#000" stroke-width="1.3"/></mask>
+    <mask id="m-nodes"><rect width="18" height="18" fill="#fff"/><path d="M5.6 6.4H12.4L9 12.4Z" fill="none" stroke="#000" stroke-linejoin="round"/><circle cx="5.6" cy="6.4" r="1.7"/><circle cx="12.4" cy="6.4" r="1.7"/><circle cx="9" cy="12.4" r="1.7"/></mask>
+    <mask id="m-slash"><rect width="18" height="18" fill="#fff"/><path d="M2.5 2L15.5 16" stroke="#000" stroke-width="4" stroke-linecap="round"/></mask>
+    <mask id="m-dot"><rect width="18" height="18" fill="#fff"/><circle cx="15" cy="3" r="4.2"/></mask>
+  </defs>
+  <symbol id="lock" viewBox="0 0 18 18"><use href="#shield" fill="currentColor" mask="url(#m-lock)"/></symbol>
+  <symbol id="nodes" viewBox="0 0 18 18"><use href="#shield" fill="currentColor" mask="url(#m-nodes)"/></symbol>
+  <symbol id="slash" viewBox="0 0 18 18"><g fill="none" stroke="currentColor" stroke-width="1.4"><use href="#shield" mask="url(#m-slash)"/><path d="M2.5 2L15.5 16" stroke-linecap="round"/></g></symbol>
+  <symbol id="arrows" viewBox="0 0 18 18"><g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><use href="#shield" stroke-width="1.4"/><path d="M5.4 7.1H12.4M10.5 5.2L12.4 7.1L10.5 9M12.6 11.3H5.6M7.5 9.4L5.6 11.3L7.5 13.2"/></g></symbol>
+  <symbol id="warning" viewBox="0 0 18 18"><g fill="none" stroke="currentColor" stroke-linecap="round"><use href="#shield" stroke-width="1.4"/><path d="M9 5V9.4" stroke-width="1.7"/></g><circle cx="9" cy="12.6" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="dotted" viewBox="0 0 18 18"><g mask="url(#m-dot)"><use href="#lock" width="18" height="18"/></g><circle cx="15" cy="3" r="2.8" fill="currentColor"/></symbol>
+</svg>
+
+<header class="hero"><div class="wrap">
+  <nav>
+    <a class="brand" href="/"><svg aria-hidden="true"><use href="#arrows"/></svg>VPNSwitch</a>
+    <div><a href="/docs" aria-current="page">Docs</a><a href="https://github.com/cesarnml/vpn-switch">GitHub</a></div>
+  </nav>
+  <div class="dhead">
+    <h1>How to use VPNSwitch</h1>
+    <p>Click the shield, pick a VPN, and the other one goes off. That’s most of it. Here’s the rest.</p>
+  </div>
+</div></header>
+
+<main class="docs"><div class="wrap">
+<nav class="toc" aria-label="On this page"><a href="#start">Get started</a><a href="#switch">Switch VPNs</a><a href="#icons">What the shield means</a><a href="#shortcuts">Keyboard shortcuts</a><a href="#raycast">Raycast</a><a href="#terminal">Terminal</a><a href="#how">How VPNSwitch switches</a><a href="#updates">Updates</a><a href="#privacy">Permissions and privacy</a><a href="#help">If something’s off</a></nav>
+<article>
+<section id="start">
+<h2>Get started</h2>
+<p>You need:</p>
+<ul>
+<li>A Mac with Apple silicon and macOS 13 or later</li>
+<li>NordVPN and Tailscale from the Mac App Store, each connected at least once</li>
+</ul>
+<p>Then install VPNSwitch with Homebrew:</p>
+<pre><code>brew install --cask cesarnml/vpnswitch/vpnswitch</code></pre>
+<p>No Homebrew? <a href="https://github.com/cesarnml/vpn-switch/releases/latest/download/VPNSwitch.dmg">Download VPNSwitch</a>, open it, and drag VPNSwitch to Applications.</p>
+<p>Open VPNSwitch, and a shield appears in your menu bar. To have it there every time you log in, tick Launch at Login in its menu.</p>
+</section>
+<section id="switch">
+<h2>Switch VPNs</h2>
+<p>Click the shield and pick one.</p>
+<div class="fig" role="img" aria-label="The VPNSwitch menu. NordVPN is on. The choices are Use NordVPN, Use Tailscale and Turn Both Off, then Launch at Login, Keyboard Shortcuts, Check for Updates, Check for Updates Daily and Quit VPNSwitch."><ul class="menu" aria-hidden="true">
+<li class="state">NordVPN is on</li><li class="rule"></li>
+<li class="on">Use NordVPN<span>⌃⌥⌘N</span></li><li>Use Tailscale<span>⌃⌥⌘T</span></li><li>Turn Both Off<span>⌃⌥⌘O</span></li><li class="rule"></li>
+<li class="on">Launch at Login</li><li class="on">Keyboard Shortcuts</li><li class="rule"></li>
+<li>Check for Updates…</li><li class="on">Check for Updates Daily</li><li class="rule"></li>
+<li>Quit VPNSwitch<span>⌘Q</span></li></ul></div>
+<ul>
+<li><strong>Use NordVPN</strong> turns Tailscale off, then connects NordVPN with its quick connect.</li>
+<li><strong>Use Tailscale</strong> connects Tailscale, then turns NordVPN off.</li>
+<li><strong>Turn Both Off</strong> leaves you with no VPN.</li>
+</ul>
+<p>Once a VPN is off, VPNSwitch quits its app too. A switch takes a few seconds, because VPNSwitch waits to make sure the other VPN stays off.</p>
+<p>VPNSwitch changes a VPN only when you ask it to.</p>
+</section>
+<section id="icons">
+<h2>What the shield means</h2>
+<table class="shields"><tbody>
+<tr><td><svg aria-hidden="true"><use href="#lock"/></svg></td><td>NordVPN is on</td></tr>
+<tr><td><svg aria-hidden="true"><use href="#nodes"/></svg></td><td>Tailscale is on</td></tr>
+<tr><td><svg aria-hidden="true"><use href="#slash"/></svg></td><td>No VPN is on</td></tr>
+<tr><td><svg aria-hidden="true"><use href="#arrows"/></svg></td><td>VPNSwitch is switching, or a VPN is connecting or disconnecting</td></tr>
+<tr><td><svg aria-hidden="true"><use href="#warning"/></svg></td><td>Both VPNs are running. Pick the one you want, and the other goes off</td></tr>
+<tr><td><svg aria-hidden="true"><use href="#dotted"/></svg></td><td>A dot in the corner: both apps are open, even if only one is connected. Pick the VPN you want, even if it’s already on, and VPNSwitch quits the other app</td></tr>
+</tbody></table>
+</section>
+<section id="shortcuts">
+<h2>Keyboard shortcuts</h2>
+<p>Tick Keyboard Shortcuts in the menu. Until you do, VPNSwitch leaves these keys to your other apps.</p>
+<table><tbody>
+<tr><td><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>N</kbd></td><td>Use NordVPN</td></tr>
+<tr><td><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>T</kbd></td><td>Use Tailscale</td></tr>
+<tr><td><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>O</kbd></td><td>Turn Both Off</td></tr>
+</tbody></table>
+<p>The shortcuts work in every app. A message near the bottom of your screen says that VPNSwitch is switching, then that it’s done.</p>
+<div class="fig pills" role="img" aria-label="Two messages: Switching to Tailscale, then Tailscale is on"><span class="pill"><svg aria-hidden="true"><use href="#arrows"/></svg>Switching to Tailscale…</span><span class="pill"><svg aria-hidden="true"><use href="#nodes"/></svg>Tailscale is on</span></div>
+<p>If you press a shortcut during a switch, VPNSwitch finishes that switch and ignores the press.</p>
+</section>
+<section id="raycast">
+<h2>Raycast</h2>
+<p>There are three Raycast commands, named like the menu: Use NordVPN, Use Tailscale and Turn Both Off.</p>
+<ol>
+<li><a href="https://github.com/cesarnml/vpn-switch/archive/refs/heads/main.zip">Download the VPNSwitch code</a> and unzip it. The commands are in its <code>raycast</code> folder.</li>
+<li>Move the <code>raycast</code> folder somewhere it can stay, such as Documents.</li>
+<li>In Raycast’s settings, open Extensions, click +, and pick Add Script Directory.</li>
+<li>Choose the <code>raycast</code> folder.</li>
+</ol>
+<p>Now type “Use Tailscale” in Raycast. VPNSwitch has to be in your Applications folder for the commands to find it.</p>
+</section>
+<section id="terminal">
+<h2>Terminal</h2>
+<p>The same switch works from a script. This one goes to Tailscale:</p>
+<pre><code>/Applications/VPNSwitch.app/Contents/MacOS/VPNSwitch --use tailscale</code></pre>
+<table><tbody>
+<tr><td><code>--use nord</code></td><td>Use NordVPN</td></tr>
+<tr><td><code>--use tailscale</code></td><td>Use Tailscale</td></tr>
+<tr><td><code>--use off</code></td><td>Turn Both Off</td></tr>
+<tr><td><code>--status</code></td><td>Tells you what’s on, and changes nothing</td></tr>
+<tr><td><code>--demo</code></td><td>Opens a second VPNSwitch that only pretends to switch, so you can try the menu</td></tr>
+</tbody></table>
+<p><code>--use</code> waits until the switch is done and prints the result. It exits with 0 if the switch worked, and with 1 and the reason if it didn’t.</p>
+</section>
+<section id="how">
+<h2>How VPNSwitch switches</h2>
+<p>NordVPN and Tailscale each have an auto-reconnect rule that turns the VPN back on when another app stops it. So the order matters.</p>
+<h3>To Tailscale</h3>
+<p>VPNSwitch starts Tailscale and waits until it connects. That makes macOS drop NordVPN’s rule. Then VPNSwitch stops NordVPN, checks that it stays off, and quits the NordVPN app.</p>
+<h3>To NordVPN</h3>
+<p>VPNSwitch turns Tailscale off, then connects NordVPN. It checks that Tailscale is still off and that NordVPN’s auto-reconnect is on again, then quits the Tailscale app. For a moment in between, no VPN is on.</p>
+<h3>To neither</h3>
+<p>VPNSwitch quits both apps, because macOS leaves a VPN off when its own app stops it. If a VPN is on while its app is closed, you’ll see the app open for a moment first.</p>
+</section>
+<section id="updates">
+<h2>Updates</h2>
+<p>VPNSwitch looks for a new version once a day. When there is one, the menu shows Install VPNSwitch with the version number. Click it to read what’s new and install it.</p>
+<p>You can look any time with Check for Updates…. To stop the daily check, untick Check for Updates Daily.</p>
+</section>
+<section id="privacy">
+<h2>Permissions and privacy</h2>
+<p>VPNSwitch needs no special permission, and the shortcuts don’t either. It goes online by itself only to look for updates. It doesn’t see your traffic, and it has no account.</p>
+<p><a href="https://github.com/cesarnml/vpn-switch">The code is open</a> if you’d like to check.</p>
+</section>
+<section id="help">
+<h2>If something’s off</h2>
+<h3>“NordVPN has no VPN profile on this Mac”</h3>
+<p>Open NordVPN and connect once, then try again. The same goes for Tailscale.</p>
+<h3>“Tailscale didn’t connect”</h3>
+<p>Open Tailscale and check whether it wants you to sign in. NordVPN stays on, but its auto-reconnect is off now. Pick Use NordVPN to turn auto-reconnect back on.</p>
+<h3>“NordVPN came back or didn’t stop”</h3>
+<p>Click Disconnect in the NordVPN app.</p>
+<h3>A keyboard shortcut does nothing</h3>
+<p>Check that Keyboard Shortcuts is ticked in the menu. If it is, another app may be using the same keys.</p>
+<h3>A Raycast command fails</h3>
+<p>VPNSwitch shows you the reason in its own window. If there’s no window, check that VPNSwitch is in your Applications folder.</p>
+<h3>The shield isn’t in the menu bar</h3>
+<p>Open VPNSwitch from your Applications folder. If you use an app that hides menu bar icons, such as Hidden Bar, look for the shield there.</p>
+<h3>Something else</h3>
+<p><a href="https://github.com/cesarnml/vpn-switch/issues">Tell me about it.</a> To remove VPNSwitch, quit it from its menu and drag it to the Trash.</p>
+</section>
+</article>
+</div></main>
+
+<footer><div class="wrap">
+  <p>Free and <a href="https://github.com/cesarnml/vpn-switch">open source</a>. Notarized by Apple. Made by <a href="https://codewithcesar.blog">Cesar</a>, who also made <a href="https://ninjaclipy.vercel.app">NinjaClipy</a>.</p>
+  <p>VPNSwitch isn’t made or endorsed by NordVPN or Tailscale.</p>
+</div></footer>
+</body>
+</html>

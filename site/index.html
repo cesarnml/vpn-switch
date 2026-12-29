@@ -48,7 +48,7 @@
   <div class="wrap">
     <nav>
       <a class="brand" href="/"><svg aria-hidden="true"><use href="#arrows"/></svg>VPNSwitch</a>
-      <div><a href="#how">How it works</a><a href="https://github.com/cesarnml/vpn-switch">GitHub</a></div>
+      <div><a href="#how">How it works</a><a href="/docs">Docs</a><a href="https://github.com/cesarnml/vpn-switch">GitHub</a></div>
     </nav>
 
     <div class="play">
@@ -66,17 +66,18 @@
         <p>VPNSwitch works like the buttons on an old radio: push one in, and the other pops out. It lives in your Mac’s menu bar.</p>
         <p class="get"><a class="btn" href="#install">Get VPNSwitch</a><span>Free and open source, for Macs with Apple silicon.</span></p>
       </div>
-      <!-- The real menu, word for word. The buttons above do the same, so screen readers skip this one. -->
+      <!-- The real menu, minus its two update items. The buttons above do the same, so screen readers skip this one. -->
       <div class="mac" aria-hidden="true">
         <div class="bar"><span class="here"><svg><use href="#lock"/></svg></span><svg class="wifi" viewBox="0 0 24 18"><path d="M2 6.5a14.5 14.5 0 0 1 20 0M5.8 10.4a9 9 0 0 1 12.4 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="14.6" r="2" fill="currentColor"/></svg><span>Sun 9:41 AM</span></div>
         <ul class="menu">
           <li class="state">NordVPN is on</li>
           <li class="rule"></li>
-          <li data-pick="nord">Use NordVPN</li>
-          <li data-pick="tailscale">Use Tailscale</li>
-          <li data-pick="off">Turn Both Off</li>
+          <li data-pick="nord">Use NordVPN<span>⌃⌥⌘N</span></li>
+          <li data-pick="tailscale">Use Tailscale<span>⌃⌥⌘T</span></li>
+          <li data-pick="off">Turn Both Off<span>⌃⌥⌘O</span></li>
           <li class="rule"></li>
           <li class="fixed">Launch at Login</li>
+          <li class="fixed">Keyboard Shortcuts</li>
           <li class="fixed quit">Quit VPNSwitch<span>⌘Q</span></li>
         </ul>
         <p class="hint too"><svg viewBox="0 0 40 40"><path d="M30 36C34 20 24 10 6 11M13 4L5 11L12 19"/></svg>The menu works too</p>
@@ -116,10 +117,26 @@
   <p class="after">If Tailscale can’t connect, NordVPN stays on and VPNSwitch tells you. When you go back to NordVPN, VPNSwitch turns Tailscale off first, then checks that NordVPN’s auto-reconnect is on again.</p>
 </div></section>
 
+<section class="keys" id="keys"><div class="wrap">
+  <div>
+    <h2>Switch without opening the menu</h2>
+    <p>Tick Keyboard Shortcuts in the menu, and these work in every app. A message on your screen tells you when the switch is done.</p>
+    <p>Do you use Raycast? Type “Use Tailscale” there instead. <a href="/docs#raycast">Add the Raycast commands</a></p>
+  </div>
+  <div>
+    <ul>
+      <li><span><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>N</kbd></span>Use NordVPN</li>
+      <li><span><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>T</kbd></span>Use Tailscale</li>
+      <li><span><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>O</kbd></span>Turn Both Off</li>
+    </ul>
+    <p class="pill" role="img" aria-label="The message on screen: Tailscale is on"><svg aria-hidden="true"><use href="#nodes"/></svg>Tailscale is on</p>
+  </div>
+</div></section>
+
 <section class="more"><div class="wrap">
   <div><h3>The app you’re not using gets closed</h3><p>Once its VPN is off, VPNSwitch quits the app too. Turn Both Off quits both.</p></div>
   <div><h3>Your VPN changes only when you pick</h3><p>VPNSwitch can open when you log in. It still waits for you to choose a VPN.</p></div>
-  <div><h3>You can switch from the keyboard</h3><p>Tick Keyboard Shortcuts in the menu. Then ⌃⌥⌘N picks NordVPN, ⌃⌥⌘T picks Tailscale and ⌃⌥⌘O turns both off. There are <a href="https://github.com/cesarnml/vpn-switch#raycast">Raycast commands</a> and a <a href="https://github.com/cesarnml/vpn-switch#terminal">terminal command</a> too.</p></div>
+  <div><h3>New versions show up in the menu</h3><p>VPNSwitch looks for one once a day. You choose when to install it.</p></div>
 </div></section>
 
 <section class="install" id="install"><div class="wrap">
@@ -139,7 +156,7 @@
 </main>
 
 <footer><div class="wrap">
-  <p>Free and <a href="https://github.com/cesarnml/vpn-switch">open source</a>. Notarized by Apple. Made by <a href="https://codewithcesar.blog">Cesar</a>, who also made <a href="https://ninjaclipy.vercel.app">NinjaClipy</a>.</p>
+  <p>Free and <a href="https://github.com/cesarnml/vpn-switch">open source</a>. <a href="/docs">Docs</a>. Notarized by Apple. Made by <a href="https://codewithcesar.blog">Cesar</a>, who also made <a href="https://ninjaclipy.vercel.app">NinjaClipy</a>.</p>
   <p>VPNSwitch isn’t made or endorsed by NordVPN or Tailscale.</p>
 </div></footer>
 </body>

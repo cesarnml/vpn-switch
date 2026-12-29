@@ -1,10 +1,19 @@
 <p align="center"><a href="https://vpnswitch.vercel.app"><img src="assets/AppIcon.png" width="200" alt="The VPNSwitch icon: a steel shield split between NordVPN and Tailscale, with arrows going both ways."></a></p>
 
+<p align="center">
+  <a href="https://github.com/cesarnml/vpn-switch/releases/latest/download/VPNSwitch.dmg"><b>Download for Mac</b></a>
+  &nbsp;·&nbsp; <a href="https://vpnswitch.vercel.app">Website</a>
+  &nbsp;·&nbsp; <a href="https://vpnswitch.vercel.app/docs">Docs</a>
+  &nbsp;·&nbsp; Free, macOS 13 or later, Apple silicon
+</p>
+
 # VPNSwitch
 
 A menu bar switch between NordVPN and Tailscale: pick one, and the other goes off. For the Mac App Store builds of both apps.
 
-Try the switch on the [VPNSwitch website](https://vpnswitch.vercel.app).
+Try the switch on the [VPNSwitch website](https://vpnswitch.vercel.app), or read [the docs](https://vpnswitch.vercel.app/docs).
+
+**New in 1.2:** switch from any app with a [keyboard shortcut](#keyboard-shortcuts), or from [Raycast](#raycast).
 
 ## Install
 ```bash
@@ -37,7 +46,7 @@ Tick **Keyboard Shortcuts** in the menu to switch from any app:
 A message on screen says when the switch is done. The shortcuts are off until you tick them.
 
 ### Raycast
-The [`raycast`](raycast) folder has the same three as script commands. Download this repository, then in Raycast's settings go to **Extensions**, click **+**, pick **Add Script Directory** and choose the `raycast` folder. Now type "Use Tailscale" in Raycast. The commands expect VPNSwitch in `/Applications`.
+The [`raycast`](raycast) folder has the same three as script commands. [Download this repository](https://github.com/cesarnml/vpn-switch/archive/refs/heads/main.zip) and unzip it, then in Raycast's settings go to **Extensions**, click **+**, pick **Add Script Directory** and choose the `raycast` folder. Now type "Use Tailscale" in Raycast. The commands expect VPNSwitch in `/Applications`.
 
 ### Terminal
 With `/Applications/VPNSwitch.app/Contents/MacOS/VPNSwitch`:
@@ -58,7 +67,7 @@ Updates are signed with a key in the login keychain, under the account `vpnswitc
 `assets/dmg/make-background.sh` draws the DMG window from the website's font and colors.
 
 ## Website
-The page at [vpnswitch.vercel.app](https://vpnswitch.vercel.app) is in `site/`: plain HTML, CSS and JavaScript, with no build step. Its shields are copies of the ones in `Sources/Icons.swift`, so change both.
+The page at [vpnswitch.vercel.app](https://vpnswitch.vercel.app) is in `site/`: plain HTML, CSS and JavaScript, with no build step. The docs are in `site/docs/index.html`. Both pages have copies of the shields in `Sources/Icons.swift`, so change all three.
 
 ## How it switches
 **To Tailscale:** `Tailscale up`, wait for it to connect, then stop NordVPN's tunnel with `scutil --nc stop` and watch that it stays off.

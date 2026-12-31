@@ -17,7 +17,9 @@ Try the switch on the [VPNSwitch website](https://vpnswitch.vercel.app), or read
 
 ## Install
 ```bash
-brew install --cask cesarnml/vpnswitch/vpnswitch
+brew tap cesarnml/vpnswitch
+brew trust cesarnml/vpnswitch
+brew install --cask vpnswitch
 ```
 Or [download VPNSwitch](https://github.com/cesarnml/vpn-switch/releases/latest/download/VPNSwitch.dmg), open it, and drag VPNSwitch to Applications.
 

@@ -123,7 +123,7 @@ kbd + kbd { margin-left: 7px; }
 .install img { width: 100%; height: auto; }
 .install p { font-size: 20px; margin-top: 16px; max-width: 54ch; }
 .cmd { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 26px; padding: 14px 14px 14px 22px; border-radius: 12px; background: #0f1a45; }
-.cmd code { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.75; }
+.cmd code { min-width: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: 15px; line-height: 1.75; }
 .copy { flex: none; min-height: 44px; min-width: 116px; padding: 0 16px; border: 0; border-radius: 8px; background: #fff; color: var(--ink); font: 700 15px "Archivo", system-ui, sans-serif; cursor: pointer; }
 .install .zip { font-size: 18px; }
 .install h3 { margin-top: 32px; }

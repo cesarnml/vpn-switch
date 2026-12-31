@@ -22,7 +22,7 @@ info() { /usr/libexec/PlistBuddy -c "Print $1" "${2:-Info.plist}"; }
 VERSION=$(info CFBundleShortVersionString)
 TAG="v$VERSION"
 
-# brew install --cask cesarnml/vpnswitch/vpnswitch
+# brew tap cesarnml/vpnswitch; brew trust cesarnml/vpnswitch; brew install --cask vpnswitch
 # Reads the DMG that's on the release, so the checksum is the one people get.
 cask() {
   local tap=build/homebrew-vpnswitch dl=build/cask-dmg sha
